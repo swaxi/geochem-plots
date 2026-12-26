@@ -23,6 +23,10 @@ tracker=https://github.com/swaxi/geochem-plots/issues
 repository=https://github.com/swaxi/geochem-plots
 
 changelog=1.0.1
+     Unreleased (branch 2701_JP)
+       **Styling shared with Stereoplot and Crustal Flow Mode**
+       * Plot font set explicitly to Arial, through the sans-serif family with DejaVu Sans as fallback (no "font not found" warnings when Arial is missing), with ASCII minus signs: the same settings as Stereoplot and Crustal Flow Mode. The plots previously used Matplotlib's default font, or Arial only when Stereoplot happened to be loaded.
+
      1.0.1 2026-11
        **Improvements**
        * A style template loaded in a plot's Style panel now becomes the default style of every new or regenerated plot for the rest of the session (shown as "Session style" under Layer Selection), until another template is loaded, Reset is clicked, or it is cleared with its x button; previously every new plot went back to the default palette

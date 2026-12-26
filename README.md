@@ -26,6 +26,8 @@ A geochemistry plotting tool for QGIS that plot geochemical data straight from Q
 
 # Changelog 1.0.1
 
+      *Unreleased (branch 2701_JP):* plot text now uses Arial explicitly, with DejaVu Sans as fallback, with the same settings as Stereoplot and Crustal Flow Mode. Previously the font depended on whether Stereoplot was loaded.
+
       * A style template loaded in a plot's Style panel now becomes the default style of every new or regenerated plot for the rest of the session (shown as *Session style* under Layer Selection), until another template is loaded, **Reset** is clicked, or it is cleared with **✕**; previously every new plot went back to the default palette
       * New **Title prefix** field (Layer Selection): a header added above the auto-generated title of every plot generated afterwards (type `\n` for a header of several lines), kept until QGIS is closed, so it no longer needs to be edited on each plot
       * **Copy Labels** now copies the labels as an expression, e.g. `"Sample" IN ('TAR4-S001', 'TAR4-S005', 'TAR4-S011')`, ready to paste into a filter or below a figure, instead of one label per line

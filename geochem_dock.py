@@ -46,6 +46,16 @@ try:
     
     import matplotlib.pyplot as plt
 
+    # Arial for all plot text, falling back to DejaVu Sans (via the
+    # sans-serif family, so no "font not found" warnings when Arial is
+    # missing), with ASCII minus signs. Same settings as Stereoplot and Crustal
+    # Flow Mode, so the plots no longer depend on which plugin loads first.
+    plt.rcParams.update({
+        'font.family': 'sans-serif',
+        'font.sans-serif': ['Arial', 'DejaVu Sans'],
+        'axes.unicode_minus': False,
+    })
+
     import matplotlib.ticker as ticker
     from matplotlib.patches import Polygon, Rectangle
     from matplotlib.lines import Line2D
