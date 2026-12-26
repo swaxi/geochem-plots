@@ -26,6 +26,7 @@ changelog=1.0.1
      Unreleased (branch 2701_JP)
        **Styling shared with Stereoplot and Crustal Flow Mode**
        * Plot font set explicitly to Arial, through the sans-serif family with DejaVu Sans as fallback (no "font not found" warnings when Arial is missing), with ASCII minus signs: the same settings as Stereoplot and Crustal Flow Mode. The plots previously used Matplotlib's default font, or Arial only when Stereoplot happened to be loaded.
+       * New "Colour by" option (Layer Selection): colour every plotted sample by a numeric field with a continuous colour ramp, on every plot type, with or without a Category. Ramps shared with Stereoplot and Crustal Flow Mode (Matplotlib selection, the 40 Scientific Colour Maps 8 of F. Crameri - MIT licence, see LICENCE_ScientificColourMaps.txt -, FreezeWarm, plasma 20 classes), with Reverse and Log options; a colour bar is added to the plot. Categories keep their marker shapes, sizes, visibility and statistics, and their legend swatches turn grey; samples without a value are grey. Negative values follow the Custom XY below-detection-limit substitution when it is on.
 
      1.0.1 2026-11
        **Improvements**

@@ -26,7 +26,7 @@ A geochemistry plotting tool for QGIS that plot geochemical data straight from Q
 
 # Changelog 1.0.1
 
-      *Unreleased (branch 2701_JP):* plot text now uses Arial explicitly, with DejaVu Sans as fallback, with the same settings as Stereoplot and Crustal Flow Mode. Previously the font depended on whether Stereoplot was loaded.
+      *Unreleased (branch 2701_JP):* plot text now uses Arial explicitly, with DejaVu Sans as fallback, with the same settings as Stereoplot and Crustal Flow Mode. Previously the font depended on whether Stereoplot was loaded. New **Colour by** option under Layer Selection, to colour the samples of every plot by a numeric field with a continuous colour ramp (see [Colour by value](#colour-by-value-all-tabs)).
 
       * A style template loaded in a plot's Style panel now becomes the default style of every new or regenerated plot for the rest of the session (shown as *Session style* under Layer Selection), until another template is loaded, **Reset** is clicked, or it is cleared with **✕**; previously every new plot went back to the default palette
       * New **Title prefix** field (Layer Selection): a header added above the auto-generated title of every plot generated afterwards (type `\n` for a header of several lines), kept until QGIS is closed, so it no longer needs to be edited on each plot
@@ -192,6 +192,15 @@ Every tab has an optional **Bubble Size** section: pick a numeric field to scale
 _Fe₂O₃T vs MgO, with bubbles scaled by SiO₂ (linear scaling) and the reference-size legend_
 ![Bubble plot](bubble_plot.png)
 
+### Colour by value (all tabs)
+
+To colour the samples by a numeric attribute (e.g. Au, an age or a ratio stored in the layer) instead of by category, pick the field in **Colour by** under Layer Selection. It applies to every plot type, with or without a **Category**. Choose the **Colour ramp**: a Matplotlib selection, the 40 Scientific Colour Maps 8 of Fabio Crameri (`batlow`, `roma`, `vik`, ...), FreezeWarm and plasma (20 classes), with a preview of each, default `viridis`. Tick **Reverse** to flip it, or **Log** for a logarithmic scale, on which values ≤ 0 are grey.
+
+- Each sample's symbol (on the Spider tab, its line and markers) takes the colour of its value, and a colour bar labelled with the field (or its alias) is added to the plot. Samples without a value are grey.
+- Negative values follow the Custom XY tab's below-detection-limit substitution when it is turned on.
+- Categories keep their marker shape, size, fill, transparency, visibility and statistics overlays. Their legend swatches turn grey, since colour now shows the value. Colour edits in the Style panel then only apply to the statistics overlays.
+- Bubble Size can be combined with it, so one field sets the size and another the colour.
+
 ### Adding fields together (Custom XY, Custom Ternary and Bubble Size)
 
 The Numerator and Denominator lists of Custom XY and Custom Ternary, and the **Size by** list of every tab's Bubble Size section, are tick lists: tick several entries to add them together, e.g. **Na2O + K2O** for a total-alkali axis, `(Na2O + K2O) / Al2O3` with Al2O3 as the denominator, or symbols sized by Na2O + K2O. Entries are added in the order you tick them, and the sum is shown in the list and in the axis/apex label or bubble-size legend. `1 (none)` can't be combined with other entries. The lists open wide enough to show every entry in full.
@@ -307,6 +316,8 @@ Claude AI
 ## License
 
 This plugin is free software; you can redistribute it and/or modify it under the terms of the MIT license.
+
+The bundled **Scientific Colour Maps 8** (used by **Colour by**) are © 2023 Fabio Crameri, MIT licence (see `LICENCE_ScientificColourMaps.txt`): *Crameri, F., 2023. Scientific colour maps (version 8). Zenodo. [https://doi.org/10.5281/zenodo.1243862](https://doi.org/10.5281/zenodo.1243862).*
 
 ## Example Plots
 ![Example Plots](Montage.png) 

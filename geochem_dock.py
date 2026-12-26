@@ -12,7 +12,7 @@ import json
 import random
 from collections import Counter
 from datetime import datetime
-from qgis.core import QgsProject, QgsSettings, QgsVectorLayer, QgsField, NULL
+from qgis.core import QgsProject, QgsSettings, QgsVectorLayer, QgsField, QgsFeatureRequest, NULL
 from qgis.PyQt.QtWidgets import (
     QDockWidget, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
     QPushButton, QListWidget, QListWidgetItem, QCheckBox,
@@ -66,6 +66,7 @@ try:
     from matplotlib.path import Path
     from matplotlib.markers import MarkerStyle
     import numpy as np
+    from .colour_scales import MISSING_COLOUR, populate_ramp_combo, value_colour_bar, value_colours
     MATPLOTLIB_AVAILABLE = True
 except ImportError:
     MATPLOTLIB_AVAILABLE = False
@@ -4198,6 +4199,30 @@ class GeochemistryDockWidget(QDockWidget):
         layer_layout.addWidget(self.use_layer_symbology)
         self._symbology_watched_layer = None
 
+        # Optional: colour the symbols by a numeric field with a continuous
+        # colour ramp, whether a Category is chosen or not. Categories then
+        # keep their symbol shapes, sizes and visibility.
+        self.colour_by_combo = QComboBox()
+        self.colour_by_combo.setSizeAdjustPolicy(QComboBox_AdjustToMinimumContents)
+        self.colour_by_combo.setMinimumContentsLength(12)
+        self.colour_by_combo.setToolTip(
+            "Colour every plotted sample by this numeric field with a continuous colour ramp "
+            "(shown as a colour bar). Samples without a value are grey.")
+        layer_layout.addLayout(self._label_row("Colour by:", self.colour_by_combo))
+        self.colour_ramp_combo = QComboBox()
+        self.colour_ramp_combo.setSizeAdjustPolicy(QComboBox_AdjustToMinimumContents)
+        self.colour_ramp_combo.setMinimumContentsLength(8)
+        if MATPLOTLIB_AVAILABLE:
+            populate_ramp_combo(self.colour_ramp_combo, 'viridis')
+        self.colour_ramp_reverse = QCheckBox("Reverse")
+        self.colour_ramp_log = QCheckBox("Log")
+        self.colour_ramp_log.setToolTip("Logarithmic colour scale (values <= 0 are grey).")
+        layer_layout.addLayout(self._label_row(
+            "Colour ramp:", self.colour_ramp_combo, self.colour_ramp_reverse, self.colour_ramp_log,
+            expand_index=0))
+        self.colour_by_combo.currentIndexChanged.connect(self._sync_colour_by_widgets)
+        self._sync_colour_by_widgets()
+
         self.label_field_combo = QComboBox()
         self.label_field_combo.setSizeAdjustPolicy(QComboBox_AdjustToMinimumContents)
         self.label_field_combo.setMinimumContentsLength(12)
@@ -4932,8 +4957,9 @@ class GeochemistryDockWidget(QDockWidget):
         self.refresh_custom_xy_combos()
         self.refresh_petrophysics_combos()
         self.refresh_bubble_field_lists()
+        self._refresh_colour_by_fields(layer)
 
-        
+
     def on_layer_changed_old(self, index):
         """Handle layer selection change."""
         if index < 0:
@@ -4976,6 +5002,102 @@ class GeochemistryDockWidget(QDockWidget):
         if layer:
             self.update_feature_list(layer)
         self._update_layer_symbology_option()
+
+    # ------------------------------------------------------------------
+    # Colour by value (continuous colour ramp)
+    # ------------------------------------------------------------------
+
+    COLOUR_BY_LEGEND_COLOUR = '#808080'  # category legend swatches: shape only
+
+    def _sync_colour_by_widgets(self, _index=None):
+        active = bool(self.colour_by_combo.currentData())
+        for widget in (self.colour_ramp_combo, self.colour_ramp_reverse, self.colour_ramp_log):
+            widget.setEnabled(active)
+
+    def _refresh_colour_by_fields(self, layer):
+        """Offer the layer's numeric fields in "Colour by", keeping the
+        current choice when the new layer has it."""
+        previous = self.colour_by_combo.currentData()
+        self.colour_by_combo.blockSignals(True)
+        self.colour_by_combo.clear()
+        self.colour_by_combo.addItem("(none - category colours)", None)
+        for field in layer.fields():
+            if field.isNumeric():
+                self.colour_by_combo.addItem(self._field_list_label(field), field.name())
+        index = self.colour_by_combo.findData(previous) if previous else 0
+        self.colour_by_combo.setCurrentIndex(max(0, index))
+        self.colour_by_combo.blockSignals(False)
+        fit_popup_width(self.colour_by_combo)
+        self._sync_colour_by_widgets()
+
+    def _apply_colour_by(self, fig, ax, layer, fid_to_scatter=None, line_to_fid=None,
+                         legend_artists=None):
+        """Colour a plot's samples by the "Colour by" field, if one is chosen.
+
+        Scatter points (`fid_to_scatter`: fid -> (collection, index)) get one
+        colour each, spider-diagram lines (`line_to_fid`) one colour per
+        sample. The colours are kept on the artists (`_value_colours` /
+        `_value_colour`) so the style panel's category edits keep them; the
+        category legend swatches turn grey (symbol shape only) and a colour
+        bar is added. Negative values follow the Custom XY tab's
+        below-detection-limit substitution when it is on."""
+        field = self.colour_by_combo.currentData()
+        field_index = layer.fields().lookupField(field) if field else -1
+        if field_index == -1:
+            return
+        fids = list(fid_to_scatter) if fid_to_scatter else list((line_to_fid or {}).values())
+        if not fids:
+            return
+        request = QgsFeatureRequest().setFilterFids(fids).setSubsetOfAttributes([field_index])
+        values = {}
+        for feature in layer.getFeatures(request):
+            value = feature[field_index]
+            try:
+                values[feature.id()] = self._apply_bdl_substitution(float(value))
+            except (TypeError, ValueError):
+                values[feature.id()] = None  # NULL
+        colours, mappable = value_colours(
+            [values.get(fid) for fid in fids], self.colour_ramp_combo.currentText(),
+            self.colour_ramp_reverse.isChecked(), self.colour_ramp_log.isChecked())
+        if mappable is None:
+            self.iface.messageBar().pushWarning(
+                "Geochemistry Plotting Tools",
+                f"No usable values in '{field}' for the plotted samples: category colours are used.")
+            return
+        colour_of = dict(zip(fids, map(tuple, colours)))
+
+        rows_by_collection = {}
+        for fid, (collection, index) in (fid_to_scatter or {}).items():
+            rows_by_collection.setdefault(collection, {})[index] = colour_of[fid]
+        for collection, rows in rows_by_collection.items():
+            missing = mcolors.to_rgba(MISSING_COLOUR)
+            collection._value_colours = np.array(
+                [rows.get(i, missing) for i in range(len(collection.get_offsets()))])
+            collection.set_facecolors(collection._value_colours)
+
+        def recolour_line(line, colour):
+            # Hollow (white-filled) symbols keep their white fill.
+            if mcolors.to_hex(line.get_markerfacecolor()) != '#ffffff':
+                line.set_markerfacecolor(colour)
+            line.set_markeredgecolor(colour)
+            line.set_color(colour)
+
+        for line, fid in (line_to_fid or {}).items():
+            line._value_colour = colour_of[fid]
+            recolour_line(line, line._value_colour)
+        for entries in (legend_artists or {}).values():
+            for entry in entries:
+                swatch = entry.get('artist')
+                if entry.get('role') == 'legend_label' or swatch is None:
+                    continue
+                swatch._value_colour = self.COLOUR_BY_LEGEND_COLOUR
+                if hasattr(swatch, 'set_markeredgecolor'):
+                    recolour_line(swatch, swatch._value_colour)
+                elif hasattr(swatch, 'set_facecolor'):
+                    swatch.set_facecolor(swatch._value_colour)
+
+        value_colour_bar(fig, mappable, layer.attributeDisplayName(field_index), fontsize=11,
+                         ax=ax, fraction=0.035, pad=0.02)
 
     # ------------------------------------------------------------------
     # Layer symbology bridge (map <-> plot category styles)
@@ -5928,6 +6050,7 @@ class GeochemistryDockWidget(QDockWidget):
                 self._bubble_label(layer, self._tab_bubble_prefix()), category_legend_obj)
 
         self._apply_title_prefix(ax)
+        self._apply_colour_by(fig, ax, layer, line_to_fid=line_to_fid, legend_artists=export_legend_artists)
         plt.tight_layout()
         fig.subplots_adjust(bottom=0.25)
         fit_figure_layout(fig, ax)
@@ -6188,6 +6311,7 @@ class GeochemistryDockWidget(QDockWidget):
                 ax, bubble_vmin, bubble_vmax, bubble_min_size, bubble_max_size, bubble_method,
                 self._bubble_label(layer, self._tab_bubble_prefix()), ax.get_legend())
         self._apply_title_prefix(ax)
+        self._apply_colour_by(fig, ax, layer, fid_to_scatter=fid_to_scatter, legend_artists=export_legend_artists)
         plt.tight_layout()
         fig.subplots_adjust(bottom=0.2)
         fit_figure_layout(fig, ax)
@@ -6271,6 +6395,7 @@ class GeochemistryDockWidget(QDockWidget):
                 ax, bubble_vmin, bubble_vmax, bubble_min_size, bubble_max_size, bubble_method,
                 self._bubble_label(layer, self._tab_bubble_prefix()), ax.get_legend())
         self._apply_title_prefix(ax)
+        self._apply_colour_by(fig, ax, layer, fid_to_scatter=fid_to_scatter, legend_artists=export_legend_artists)
         plt.tight_layout()
         fig.subplots_adjust(bottom=0.2)
         fit_figure_layout(fig, ax)
@@ -6429,6 +6554,7 @@ class GeochemistryDockWidget(QDockWidget):
                 self._bubble_label(layer, self._tab_bubble_prefix()), category_legend_obj)
 
         self._apply_title_prefix(ax)
+        self._apply_colour_by(fig, ax, layer, fid_to_scatter=fid_to_scatter, legend_artists=export_legend_artists)
         plt.tight_layout()
         fig.subplots_adjust(bottom=0.2)
         fit_figure_layout(fig, ax)
@@ -6756,6 +6882,7 @@ class GeochemistryDockWidget(QDockWidget):
                 self._bubble_label(layer, 'custom'), category_legend_obj)
 
         self._apply_title_prefix(ax)
+        self._apply_colour_by(fig, ax, layer, fid_to_scatter=fid_to_scatter, legend_artists=export_legend_artists)
         plt.tight_layout()
         fig.subplots_adjust(bottom=0.2)
         fit_figure_layout(fig, ax)
@@ -6784,7 +6911,6 @@ class GeochemistryDockWidget(QDockWidget):
         if layer is None or not hasattr(layer, 'renderer'):
             return
         try:
-            from qgis.core import QgsFeatureRequest
             renderer = layer.renderer()
             if renderer is None:
                 return
@@ -7027,7 +7153,8 @@ class GeochemistryDockWidget(QDockWidget):
                     # that as _geochem_base_edgecolor so it survives being
                     # the "not selected" baseline here.
                     base_edge = getattr(sc, '_geochem_base_edgecolor', 'black')
-                    coll_edge[sc] = [base_edge] * n
+                    coll_edge[sc] = (list(base_edge) if isinstance(base_edge, np.ndarray)
+                                     else [base_edge] * n)
                     coll_lw[sc]   = [0.5] * n
                 if fid in selected_set:
                     coll_edge[sc][local_idx] = 'red'
@@ -7694,7 +7821,10 @@ class GeochemistryDockWidget(QDockWidget):
             return
 
         alpha = float(style.get('alpha', 1.0))
-        colour = style.get('color', '#000000')
+        # "Colour by" artists keep their own colour(s) (see _apply_colour_by).
+        colour = getattr(artist, '_value_colours', None)
+        if colour is None:
+            colour = getattr(artist, '_value_colour', None) or style.get('color', '#000000')
         line_width = float(style.get('linewidth', 1.0))
         hollow = style.get('fill') == 'hollow'
         face = 'white' if hollow else colour
@@ -7714,7 +7844,8 @@ class GeochemistryDockWidget(QDockWidget):
                 artist.set_facecolor(face)
             if hasattr(artist, 'set_edgecolor'):
                 n = max(1, len(artist.get_offsets())) if hasattr(artist, 'get_offsets') else 1
-                artist.set_edgecolor([edge] * n)
+                # Per-point colours (colour by value) are already one per point.
+                artist.set_edgecolor(edge if isinstance(edge, np.ndarray) else [edge] * n)
                 artist._geochem_base_edgecolor = edge
             if not lock_size and hasattr(artist, 'set_sizes'):
                 n = max(1, len(artist.get_offsets()))
@@ -9096,6 +9227,7 @@ class GeochemistryDockWidget(QDockWidget):
                 self._bubble_label(layer, self._tab_bubble_prefix()), category_legend_obj)
 
         self._apply_title_prefix(ax)
+        self._apply_colour_by(fig, ax, layer, fid_to_scatter=fid_to_scatter, legend_artists=export_legend_artists)
         plt.tight_layout()
         fit_figure_layout(fig, ax)
         plt.show()
