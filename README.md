@@ -1,7 +1,7 @@
 ![icon](icon_sm.png) 
 # Geochemistry Plotting Tools
 
-_November 2026 - version 1.0.1_
+_January 2027 - version 1.1.0_
 
 ## 🎬 Introduction video
 
@@ -13,9 +13,10 @@ _November 2026 - version 1.0.1_
 
 A geochemistry plotting tool for QGIS that plot geochemical data straight from QGIS point layers.
  Supports:
- - spider diagrams with a choice of normalisations,
+ - spider diagrams with a choice of 120+ normalisations (chondrites, mantle, MORB/OIB, crust, sediments, certified reference materials),
  - REE shape coefficients (λ0-λ4, O'Neill 2016) written to the attribute table,
- - tectonic discrimination and rock classification diagrams,
+ - 250+ tectonic discrimination, rock classification, alteration, exploration, metamorphic, mineral-chemistry and molar-ratio diagrams, with their references, that classify the layer,
+ - guided workflows (greenstone barcoding, porphyry Cu and VMS rock classification and alteration),
  - mineral classification plots, petrophysics cross-plots,
  - custom XY and ternary plots built from any element, oxide or numeric field; 
  - interactive plots linked to the map: selecting points on a plot selects them on the map, and the other way round, and plot styles can be shared with the layer's symbology,
@@ -24,23 +25,14 @@ A geochemistry plotting tool for QGIS that plot geochemical data straight from Q
  
  Firstly developed for the UWA EART3343 lab exercises.
 
-# Changelog 1.0.1
+# Changelog 1.1.0
 
-      *Unreleased (branch 2701_JP):* plot text now uses Arial explicitly, with DejaVu Sans as fallback, with the same settings as Stereoplot and Crustal Flow Mode. Previously the font depended on whether Stereoplot was loaded. New **Colour by** option under Layer Selection, to colour the samples of every plot by a numeric field with a continuous colour ramp (see [Colour by value](#colour-by-value-all-tabs)).
-
-      * A style template loaded in a plot's Style panel now becomes the default style of every new or regenerated plot for the rest of the session (shown as *Session style* under Layer Selection), until another template is loaded, **Reset** is clicked, or it is cleared with **✕**; previously every new plot went back to the default palette
-      * New **Title prefix** field (Layer Selection): a header added above the auto-generated title of every plot generated afterwards (type `\n` for a header of several lines), kept until QGIS is closed, so it no longer needs to be edited on each plot
-      * **Copy Labels** now copies the labels as an expression, e.g. `"Sample" IN ('TAR4-S001', 'TAR4-S005', 'TAR4-S011')`, ready to paste into a filter or below a figure, instead of one label per line
-      * **Clear Filter** no longer removes a filter by accident: it gives back the filter the layer had before **Filter Layer to Selected** (after confirmation), and a filter not set by the plugin is only removed after a warning showing it
-      * Fix the hover tooltip (and clicks and area selections) picking points and lines of categories hidden in the Style panel, on all plots
-      * Fix Spider diagram legends showing filled symbols while the sample lines use open ones: spider categories now default to hollow symbols, used alike by the lines, the legend and the Style panel
-      * Fix the plugin opening on the layer used last time instead of the layer selected in the QGIS Layers panel, after the first opening of a session
-      * Custom XY: total-iron oxides (Fe2O3-T, FeO-T) are now labelled in wt%, not ppm, in the axis labels and plot title (the plotted values were already in wt%)
-      * Category legends no longer overflow the figure: the number of legend columns is chosen to fit the figure width instead of up to 6 whatever the length of the category names; when the plot window is narrowed (e.g. by the docked Style panel) the legend's columns and text size are adjusted to fit, it hangs just below the x-axis labels, and the bottom margin is raised so every legend row stays inside the figure; all this is recomputed whenever the plot window is resized
-      * Axis and tick labels are no longer cut at the edges of the plot window: the layout is redone for the window's size whenever it is resized
-      * Spider diagram: the y-axis label now shows only the normalising reservoir (e.g. "Sample / Chondrite"), the full reference being already given in the title
-      * README: introduction video (English and French subtitles), refreshed screenshots of the current interface, and new screenshots of the Custom Ternary, Minerals and Petrophysics tabs, the Style panel, shared symbology, statistics overlays and bubble plots
-
+      * **Diagram library**: 249 new diagrams on the Discrimination/Classification tab, chosen from a new **Group** dropdown: exploration (alteration vectoring, IOCG, Mn, Ni, PGE, porphyry Cu, skarn, VHMS), metamorphic (ACF facies), mineral chemistry (diamond indicators, iron oxides, pyrite), molar element ratios (GER and PER with Nb, Ti or Zr) and rock classification (IUGS, major elements, Niggli, regolith, trace elements). Each diagram's description and full reference are shown in its tooltip, and **Add Classification Field to Layer** works with all of them (see [Diagram library](#diagram-library))
+      * **110 new spider normalisations**, grouped by reservoir (chondrite, crust, mantle, MORB/OIB, sedimentary) and certified reference materials (OREAS, Geostats), each with its reference in the tooltip; new **Elements** option *As listed in the normalisation*, picked automatically for these, to plot e.g. PGE, transition-metal or reference-material element sets in their own order. The y-axis now extends beyond 0.1-1000 when the data do
+      * **Workflows**: guided step-by-step routines (Discrimination/Classification tab > **Workflows**) for the barcode classification of greenstone volcanics (Lowrey et al. 2021), porphyry Cu rock classification from immobile elements, and VMS rock classification and alteration (Hallberg 1984; Pearce 1996; Large et al. 2001) - see [Workflows](#workflows)
+      * **Harker** tab: major oxides, Mg# and trace elements against SiO2 (or another variable), one panel each, optionally recalculated to 100% volatile-free, with selection linked across the panels and the map - see [Harker](#harker)
+      * New **Colour by** option under Layer Selection, to colour the samples of every plot by a numeric field with a continuous colour ramp (see [Colour by value](#colour-by-value-all-tabs))
+      * Plot text now uses Arial explicitly, with DejaVu Sans as fallback, with the same settings as Stereoplot and Crustal Flow Mode. Previously the font depended on whether Stereoplot was loaded
 Full changelog: <a href="https://github.com/swaxi/geochem-plots/blob/main/metadata.txt">Metadata</a>
 
 ## Installation
@@ -73,7 +65,7 @@ Using **qpip** ensures that all Python dependencies are installed within the act
 ![Spider Plots](tab1.png)
 
 4. Under **Layer Selection**, choose your **Layer** (the layer selected in the QGIS **Layers** panel is picked automatically each time the plugin is opened, if it's suitable for the plugin), the **Category** field to colour/group samples by (or `(none)` to plot everything with a single symbol - see [Categories and styling](#categories-and-styling)), and optionally an **Add label** field. Fields with an alias are listed as `alias (fieldname)`. Tick **Use layer symbology** to reuse the map's category colours and symbols (see [Sharing symbology with the QGIS map](#sharing-symbology-with-the-qgis-map)). Optionally, type a **Title prefix** (e.g. a project or area name): it is added above the auto-generated title of every plot generated from then on (type `\n` to start a new line), and kept until QGIS is closed
-5. Pick a plot tab - **Spider, Discrimination/Classification, Custom XY, Custom Ternary, Minerals** or **Petrophysics** (see [Tabs](#tabs) below for what each one offers)
+5. Pick a plot tab - **Spider, Discrimination/Classification, Custom XY, Harker, Custom Ternary, Minerals** or **Petrophysics** (see [Tabs](#tabs) below for what each one offers)
 
 ![Discrimination/Classification](tab2.png)
 
@@ -98,23 +90,46 @@ On every tab the options are grouped into sections (e.g. **Normalization and Ele
 The plugin window itself is made of three main groups - **Layer Selection**, **Plot Options** (the tabs) and **Samples** - each with a darker header you can click to collapse or expand it, separated by two draggable bars so you can trade height between them (each group scrolls if it is made smaller than its contents). The window automatically re-fits whenever you collapse, expand or resize a group or section, or switch tab: every open group gets just the height its contents need, and all the remaining space goes to the Samples list, which grows to show more samples (or to Plot Options if Samples is collapsed).
 
 ### Spider
-- **Normalize** - choose a reference composition to normalise against: 4 chondrite datasets (Sun & McDonough 1989, McDonough & Sun 1995, Boynton 1984, Nakamura 1974), 2 primitive mantle datasets (Sun & McDonough 1989, McDonough & Sun 1995), OIB and N-MORB/E-MORB (Sun & McDonough 1989), 2 depleted mantle datasets (Salters & Stracke 2004, Workman & Hart 2005), and 2 upper continental crust datasets (Rudnick & Gao 2003, Taylor & McLennan 1985)
-- **Elements** - REE only (La-Lu), Extended (Ba-Yb, 19 trace elements) or Extended Alt (Cs-Lu, 27 trace elements)
+- **Normalize** - choose a reference composition to normalise against. *Common normalisations*: 4 chondrite datasets (Sun & McDonough 1989, McDonough & Sun 1995, Boynton 1984, Nakamura 1974), 2 primitive mantle datasets (Sun & McDonough 1989, McDonough & Sun 1995), OIB and N-MORB/E-MORB (Sun & McDonough 1989), 2 depleted mantle datasets (Salters & Stracke 2004, Workman & Hart 2005), and 2 upper continental crust datasets (Rudnick & Gao 2003, Taylor & McLennan 1985). Below them, 110 more normalisations grouped by reservoir - chondrites (incl. REE, PGE and transition-metal sets), crust (average rocks, continental crust), mantle (primordial mantle, Ni-Cu-PGE, transition metals), MORB/OIB, sedimentary (NASC, PAAS, MUQ, shales, limestone, quartz arenite) - and certified reference materials (OREAS, Geostats). Hover an entry for its elements and reference; the full list is in [DIAGRAM_LIBRARY.md](DIAGRAM_LIBRARY.md#spider-normalisations)
+- **Elements** - REE only (La-Lu), Extended (Ba-Yb, 19 trace elements), Extended Alt (Cs-Lu, 27 trace elements), or *As listed in the normalisation* (its own elements in its own order; picked automatically when one of the 110 additional normalisations is chosen). Values given as oxides (e.g. TiO2) or in ppb in a normalisation are converted to elemental ppm
 - **Legend** / **Markers** checkboxes
 - Y-axis is always log-scaled; oxide fields (e.g. `TiO2`) are automatically converted to their elemental ppm equivalent for normalisation
 - **REE Shape Coefficients** - see [REE shape coefficients (λ0-λ4)](#ree-shape-coefficients-λ0-λ4)
 - [Bubble Size](#bubble-size-all-tabs) section to scale each sample's line markers by an extra field
 
 ### Discrimination/Classification
-- Plot-type drop-down with 9 diagrams: TAS plutonic (Wilson 1989) and volcanic (Cox et al. 1979), Zr/Ti vs Nb/Y (Pearce 1996), Zr/TiO₂ vs Nb/Y (Winchester & Floyd 1977; Zr and TiO₂ both in ppm), Zr/4-Nb×2-Y ternary (Meschede 1986), Geochemical Differentiation of Sedimentary Rocks ternary (Hasterok et al. 2018, after Mason 1966), Nb vs Y (Pearce et al. 1984), Rb vs Y+Nb (Pearce et al. 1984), Ti vs Zr (Pearce & Cann 1973)
-- **Field Legend** shows the diagram's named fields; **Category Legend** shows sample categories
+- **Group** and **Diagram** drop-downs: the 258 diagrams of the [Diagram library](#diagram-library), by group, each sorted alphabetically (the TAS plutonic diagram of Wilson 1989 is selected by default). The line under the drop-downs gives the diagram's reference and classification field; hover it (or a diagram of the list) for the diagram's description and full reference
+- **Field Legend** shows the diagram's named fields (and, for library diagrams, the labels of its lines and reference points); **Category Legend** shows sample categories
+- **Treat below-LOD (negative-coded) values as 0** - for the Hasterok et al. (2018) and library diagrams; otherwise samples with a negative-coded value are left out
+- **Workflows** section - see [Workflows](#workflows)
 - [Bubble Size](#bubble-size-all-tabs) section
 - **Add Classification Field to Layer** (in the Samples panel) writes the field name each point falls into (or void) back to the layer, for the currently selected diagram
+
+#### Diagram library
+
+258 diagrams in 44 groups, after the published diagrams listed with their references in [DIAGRAM_LIBRARY.md](DIAGRAM_LIBRARY.md):
+- **Exploration** - alteration vectoring (alteration box plots, alkali-alumina ratios, K-Ca-Na, K/Rb-Al), IOCG (alteration, Fe stones), Mn oxides, Ni (komatiite facies, Ni-Cr vs Ni-Ti, gossans), PGE (Barnes 1990), porphyry Cu (adakites, Sr/Y, Halley's ternaries and V/Sc), skarn (Ordoñez-Calderón et al. 2017), VHMS (rhyolite fertility, La/Yb vs Yb)
+- **Metamorphic** - ACF diagrams of the zeolite to granulite and blueschist facies
+- **Mineral Chemistry** - diamond indicators (chromite, diopside, garnet, ilmenite), iron oxides (Dupuis & Beaudoin 2011), Au solubility in pyrite (Reich et al. 2005)
+- **Molar Ratio** - general (GER) and Pearce element ratio (PER, with Nb, Ti or Zr as conserved element) diagrams for basalts, feldspars, carbonates, sulphides and ultramafic rocks
+- **Rock Classification** - IUGS (QAP, also normative from a built-in CIPW norm, gabbroic, ultramafic, melilitic, carbonatite, pyroclastic), major elements (TAS of Cox et al. 1979, Wilson 1989, Le Maitre et al. 1989 and Middlemost 1994, AFM, Jensen, R1-R2, alumina saturation, Frost & Frost, Debon & Le Fort, sedimentary rocks of Hasterok et al. 2018, Herron, Roser & Korsch, Mullen...), Niggli, regolith (Hallberg 1984, McQueen 2006, Garcia et al. 1994, Nesbitt & Young weathering trends) and trace elements (Winchester & Floyd 1977, Pearce 1996, Pearce & Cann 1973, Meschede 1986, Wood 1980, Shervais 1982, Pearce 2008/2014, Cabanis & Lecolle 1989, Whalen et al. 1987, Pearce et al. 1984 Nb-Y, Rb-(Y+Nb) and Ta-Yb...)
+
+Each diagram is listed once; diagrams that share axes (e.g. the ACF facies, Pearce 2008 and 2014, QAP plutonic and volcanic) differ in their fields. Variables are read from the layer in whatever unit and form they are stored (element or oxide, ppm, ppb or wt%) and converted to the diagram's: element or oxide wt%, ppm, ppb, or mol/kg for the molar-ratio diagrams. Iron follows the diagram's definition: *Total Fe* diagrams use total iron (a total-iron field such as `FeOT` or `Fe2O3T`, else `FeO` + `Fe2O3` added up, else `Fe`); *Ferric & Ferrous Fe* diagrams need `FeO` and `Fe2O3` reported separately. Modal-mineralogy diagrams (IUGS QAP, gabbroic, ultramafic...) read layer fields named as given in their tooltip (e.g. `Plag`, `Px`, `Hbl`). Where fields overlap, a point is classified in the smallest field containing it.
 
 ### Custom XY
 Split into two sub-tabs:
 - **Plot Setup**: X-Axis and Y-Axis, each with a Numerator and an optional Denominator picked from ~70 built-in elements/oxides (or `1 (none)` for no denominator) - see [Adding fields together](#adding-fields-together-custom-xy-custom-ternary-and-bubble-size), plus **Show all numeric fields (including data different from concentrations)** to pick literal layer field names instead; **REE Normalization** (same reference datasets as Spider); **Linear/Log** scale per axis; **Legend**/**Markers**; [Bubble Size](#bubble-size-all-tabs)
 - **Data Preprocessing**: handling for negative, below-detection-limit-coded values - see [Below-detection-limit values](#below-detection-limit-values-custom-xy-only)
+
+### Harker
+Variation diagrams: one panel per variable, all against the same X variable.
+- **X axis**: SiO2 by default; any other variable of the list, e.g. MgO for Fenner diagrams or Mg#
+- **Panels (Y)**: tick list, one panel per ticked entry in the order ticked (TiO2, Al2O3, Fe2O3T, MgO, CaO, Na2O, K2O and P2O5 to start with). Oxides are in wt%, with total iron as **Fe2O3T** or **FeOT** (from a total-iron field, else FeO + Fe2O3, else Fe); **Mg#** is 100·Mg/(Mg+Fe) molar with all iron as FeO; trace elements are in ppm. Each is read from whichever element or oxide field the layer has, in any unit. Variables the layer has no field for get no panel, with a message. The ⋮ button saves and re-applies selections of variables
+- **Recalculate oxides to 100% volatile-free (anhydrous)**: scales the oxides of each sample so that SiO2 + TiO2 + Al2O3 + Fe2O3T + MnO + MgO + CaO + Na2O + K2O + P2O5 = 100 wt% (missing oxides count as 0); trace elements and Mg# are left as they are
+- **Plot below-LOD (negative-coded) values at half the detection limit**; otherwise those values are left out of their panel
+- **Y scale** (Linear/Log, for every panel), **Columns** (Auto: from the number of panels), **Legend**/**Markers**; [Bubble Size](#bubble-size-all-tabs)
+
+The panels share the X axis and one category legend below them, and each shows its number of plotted samples. The Style panel, [Colour by](#colour-by-value-all-tabs) (one colour bar for all panels) and the selection work as on the other plots: a sample clicked, or an area drawn, in any panel is selected on the map and highlighted in every panel.
 
 ### Custom Ternary
 - Three apexes (A: top, B: bottom-left, C: bottom-right), each with a Numerator/Denominator pair from the same element/oxide list as Custom XY (several entries can be ticked and added together - see [Adding fields together](#adding-fields-together-custom-xy-custom-ternary-and-bubble-size))
@@ -226,7 +241,7 @@ Substitution is computed per-row from each value's own encoded detection limit, 
 
 ### Interactive point/line selection
 
-**Scatter-based plots** (Discrimination/Classification, Custom XY, Custom Ternary, Minerals, Petrophysics):
+**Scatter-based plots** (Discrimination/Classification, Custom XY, Harker - in each of its panels -, Custom Ternary, Minerals, Petrophysics):
 
 | Action | Result |
 |---|---|
@@ -276,7 +291,15 @@ In the **Samples** section, **Filter Layer to Selected** turns whatever is curre
 
 ### Assign classification fields to the layer
 
-For Discrimination/Classification and Minerals plots, **Add Classification Field to Layer** (Samples panel) writes a new/updated text field to the layer, containing the field name each feature falls into for the currently selected diagram (or `void` if outside all defined fields).
+For Discrimination/Classification and Minerals plots, **Add Classification Field to Layer** (Samples panel) writes a new/updated text field to the layer, containing the field name each feature falls into for the currently selected diagram (or `void` if outside all defined fields). The field written by each library diagram is listed in [DIAGRAM_LIBRARY.md](DIAGRAM_LIBRARY.md).
+
+### Workflows
+
+On the Discrimination/Classification tab, the **Workflows** section opens guided routines: pick one and click **Open Workflow…**. The workflow window lists its steps, each explaining what to look for, with buttons that run the step's plots and classifications on the current layer (plots use the samples selected in the Samples list; classifications write a field for every feature and select it as the **Category**). It stays open beside the plots, and ends with the workflow's references.
+
+- **Barcode classification of greenstone volcanics** (Lowrey, Smithies & Grech 2021, GSWA Record 2021/5; Barnes, Van Kranendonk & Sonntag 2012, AJES 59) - rule-based classification written to the field `Barcode`: felsic rocks (SiO2 > 58 wt%) as Andesitic, Dacitic or Rhyolitic by SiO2; komatiites (MgO > 18 wt%) as Low Al or High Al from [Al/Ti]N; komatiitic basalts (MgO 10-18 wt%, [Al/Ti]N 0.75-1.1); and the LTB, ITB, HTSB and EMI basalt barcodes from Th, Nb, Zr and La (ppm) / TiO2 (wt%). [Al/Ti]N is taken as Al2O3/TiO2 normalised to the primitive mantle of McDonough & Sun (1995)
+- **Porphyry Cu rock classification from immobile elements** (inspired by Scott Halley's porphyry rock classification workflow, [scotthalley.com.au/tutorials](https://www.scotthalley.com.au/tutorials)) - probability plots of Sc, Ti, Th, V, Zr, Nb, P, Al and Cr with their share of censored values, YX plots of Sc and of Ti against the other immobile elements to group the samples from mafic to felsic, then the V/Sc vs Sc diagram (Halley 2020)
+- **VMS rock classification and alteration** (Hallberg 1984; Pearce 1996; Large et al. 2001) - Ti vs Zr (Hallberg 1984) and Pearce (1996) classifications, the alteration box plot of the felsic-intermediate samples (Andesite, Dacite, Rhyolite on the Hallberg diagram), and a merged field `VMS_Class` such as `Dacite | Least altered Dacite` or `Rhyolite | Altered`
 
 ### REE shape coefficients (λ0-λ4)
 
@@ -306,7 +329,7 @@ Your layer should have fields containing geochemical data. The plugin automatica
 - Normalised, ratio, anomaly, error and detection-limit fields (names containing e.g. `Norm`, `Chondrite`, `Ratio`, `_N`, `_2SE`, `_LOD`, or a second element symbol such as `Sr_Y`, `Sr/Y`, `Sm_Nd`, `Eu_Eu*`) are never treated as raw concentrations, so you can keep chondrite-normalised and ratio columns next to the raw data
 - Each time a plot is generated, the fields actually used for each element/oxide are listed in the QGIS **Log Messages** panel (**Geochemistry Plotting Tools** tab), e.g. `Sr ← Sr88, Y ← Y89`, so you can check which columns were picked up
 - Units (ppm, ppb, wt%) and elemental/oxide forms are auto-detected per field and converted as needed for each plot (e.g. a layer with only `TiO2_pct` can still drive a Ti-in-ppm plot, and vice versa)
-- Negative values coded as below-detection-limit are supported in Custom XY plots - see [Below-detection-limit values](#below-detection-limit-values-custom-xy-only)
+- Negative values coded as below-detection-limit are supported in Custom XY plots - see [Below-detection-limit values](#below-detection-limit-values-custom-xy-only) - and in the Hasterok et al. (2018) and library diagrams (**Treat below-LOD (negative-coded) values as 0**)
 
 ## Author
 

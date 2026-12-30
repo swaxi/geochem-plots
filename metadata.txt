@@ -3,15 +3,17 @@ name=Geochemistry Plotting Tools
 qgisMinimumVersion=3.24
 qgisMaximumVersion=4.99
 description=Create spider diagrams, discrimination diagrams, custom XY and ternary plots, and REE shape coefficients for geochemical data
-version=1.0.1
+version=1.1.0
 author=Julien Perret, Mark Jessell (Centre for Exploration Targeting, University of Western Australia)
 email=julien.perret@uwa.edu.au
 
 about=Plot geochemical data straight from QGIS point layers.
  Supports:
- - spider diagrams with a choice of normalisations,
+ - spider diagrams with a choice of 120+ normalisations (chondrites, mantle, MORB/OIB, crust, sediments, certified reference materials),
  - REE shape coefficients (lambda0-lambda4, O'Neill 2016) written to the attribute table,
- - tectonic discrimination and rock classification diagrams,
+ - 250+ tectonic discrimination, rock classification, alteration, exploration, metamorphic, mineral-chemistry and molar-ratio diagrams, with their references, that classify the layer,
+ - guided workflows (greenstone barcoding, porphyry Cu and VMS rock classification and alteration),
+ - Harker diagrams (major oxides, Mg# and trace elements against SiO2 or another variable, optionally anhydrous),
  - mineral classification plots, petrophysics cross-plots,
  - custom XY and ternary plots built from any element, oxide or numeric field; 
  - interactive plots linked to the map: selecting points on a plot selects them on the map, and the other way round, and plot styles can be shared with the layer's symbology,
@@ -22,8 +24,15 @@ about=Plot geochemical data straight from QGIS point layers.
 tracker=https://github.com/swaxi/geochem-plots/issues
 repository=https://github.com/swaxi/geochem-plots
 
-changelog=1.0.1
-     Unreleased (branch 2701_JP)
+changelog=1.1.0
+     1.1.0 2027-01
+       **Diagram and normalisation library, workflows**
+       * 249 new diagrams on the Discrimination/Classification tab, chosen with a new Group dropdown: exploration (alteration vectoring, IOCG, Mn, Ni, PGE, porphyry Cu, skarn, VHMS), metamorphic ACF facies, mineral chemistry, molar element ratios (GER, PER with Nb/Ti/Zr) and rock classification (IUGS, major elements, Niggli, regolith, trace elements), each with its description and full reference in the tooltips (list in DIAGRAM_LIBRARY.md). Defined as data (diagram_library.json) and drawn and classified by one engine: axis formulas, variables read in any unit (element/oxide wt%, ppm, ppb, mol/kg; total or ferrous/ferric iron), polygon/curve fields, lines, labels and reference points. Add Classification Field to Layer works with all of them.
+       * The 9 previous diagrams (TAS Wilson 1989 and Cox et al. 1979, Hasterok et al. 2018, Pearce 1996, Winchester & Floyd 1977, Meschede 1986, Pearce et al. 1984 Nb-Y and Rb-(Y+Nb), Pearce & Cann 1973 Ti-Zr) are listed in their Rock Classification groups (Major Elements, Trace Elements) instead of a separate group, with full references and descriptions in their tooltips; every group is sorted alphabetically and each diagram appears once (258 diagrams in 44 groups).
+       * 110 new spider normalisations (chondrite, crust, mantle, MORB/OIB, sedimentary, OREAS and Geostats reference materials) with their references, and an "As listed in the normalisation" element order, picked automatically for them; the spider y-axis extends beyond 0.1-1000 when the data do, and long element lists get vertical labels.
+       * Guided workflows (Discrimination/Classification > Workflows): barcode classification of greenstone volcanics (Lowrey et al. 2021, field "Barcode"), porphyry Cu rock classification from immobile elements (probability and YX plots, V/Sc vs Sc), VMS rock classification and alteration (Hallberg 1984, Pearce 1996, alteration box plot of the felsic-intermediate samples, merged field "VMS_Class").
+       * New Harker tab: one panel per ticked variable (major oxides with total iron as Fe2O3T or FeOT, Mg#, trace elements) against a common X variable (SiO2 by default, or MgO for Fenner diagrams...), read from any element or oxide field; optional recalculation of the oxides to 100% volatile-free, half-detection-limit substitution of negative-coded values, log Y scale, number of columns. The panels share the X axis, one category legend, the Style panel (statistics, layer symbology), Colour by, Bubble Size, and the selection: samples picked in one panel are highlighted in every panel and on the map.
+       * "Treat below-LOD values as 0" also applies to the library diagrams; the missing-data warning names any missing element, oxide or field.
        **Styling shared with Stereoplot and Crustal Flow Mode**
        * Plot font set explicitly to Arial, through the sans-serif family with DejaVu Sans as fallback (no "font not found" warnings when Arial is missing), with ASCII minus signs: the same settings as Stereoplot and Crustal Flow Mode. The plots previously used Matplotlib's default font, or Arial only when Stereoplot happened to be loaded.
        * New "Colour by" option (Layer Selection): colour every plotted sample by a numeric field with a continuous colour ramp, on every plot type, with or without a Category. Ramps shared with Stereoplot and Crustal Flow Mode (Matplotlib selection, the 40 Scientific Colour Maps 8 of F. Crameri - MIT licence, see LICENCE_ScientificColourMaps.txt -, FreezeWarm, plasma 20 classes), with Reverse and Log options; a colour bar is added to the plot. Categories keep their marker shapes, sizes, visibility and statistics, and their legend swatches turn grey; samples without a value are grey. Negative values follow the Custom XY below-detection-limit substitution when it is on.
@@ -141,7 +150,7 @@ changelog=1.0.1
        * 7 discrimination diagrams
        * Custom XY plotting with REE normalization
 
-tags=geochemistry,geology,petrology,mineralogy,petrophysics,plot,spider diagram,discrimination diagram,classification diagram,ternary diagram,REE,REE shape coefficients,lambda
+tags=geochemistry,geology,petrology,mineralogy,petrophysics,plot,spider diagram,discrimination diagram,classification diagram,ternary diagram,Harker diagram,REE,REE shape coefficients,lambda
 
 homepage=https://github.com/swaxi/geochem-plots
 category=Analysis

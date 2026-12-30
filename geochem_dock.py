@@ -29,6 +29,8 @@ from qgis.PyQt.QtCore import Qt, QVariant, pyqtSignal, QPointF, QRectF, QSize, Q
 
 from . import symbology_bridge
 from . import ree_lambdas
+from . import diagram_library
+from . import workflows
 
 try:
     import matplotlib
@@ -360,6 +362,21 @@ def fit_popup_width(combo, extra=0):
     widest = max((advance(text) for text in texts), default=0)
     scrollbar = view.verticalScrollBar().sizeHint().width()
     view.setMinimumWidth(widest + extra + scrollbar + 24)
+
+
+def add_combo_header(combo, text):
+    """Append a bold, non-selectable group title to `combo`."""
+    combo.addItem(f"— {text} —")
+    item = combo.model().item(combo.count() - 1)
+    item.setEnabled(False)
+    font = item.font()
+    font.setBold(True)
+    item.setFont(font)
+
+
+# Item-data role of the spider normalisation dropdown holding a library
+# normalisation's own element order.
+SPIDER_ORDER_ROLE = Qt_UserRole + 1
 
 
 class _CheckableComboBox(QComboBox):
@@ -2153,6 +2170,35 @@ def legend_ncol(ax, labels, fontsize, max_ncol=6):
     return 1
 
 
+def fit_grid_layout(fig, bottom_legend=None, top_legend=None, right=1.0):
+    """Tight layout of a figure of several axes (Harker diagrams), leaving
+    room for figure legends along the bottom and top edges and, right of
+    `right` (a figure fraction), for a colour bar; redone whenever the
+    window is resized, as a legend's height changes with the figure's width."""
+    import warnings
+
+    def height_fraction(legend):
+        if legend is None or not legend.get_visible():
+            return 0.0
+        try:
+            height = legend.get_window_extent(fig.canvas.get_renderer()).height
+        except Exception:  # no renderer yet: lay out without the legend
+            return 0.0
+        return min(0.4, (height + 6) / fig.bbox.height)
+
+    def fit(event=None):
+        rect = (0, height_fraction(bottom_legend), right, 1 - height_fraction(top_legend))
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            try:
+                fig.tight_layout(rect=rect)
+            except Exception:  # nosec B110 - a failed re-layout keeps the previous one
+                pass
+
+    fit()
+    fig.canvas.mpl_connect('resize_event', fit)
+
+
 def fit_figure_layout(fig, ax, pad_px=4, min_fontsize=5.0):
     """Keep the axis labels and the legend(s) under `ax` inside the figure.
 
@@ -2350,6 +2396,8 @@ class Pearce1996_NbY_ZrTi(PolygonDiagramMixin):
     name = "Zr/Ti vs Nb/Y"
     reference = "Pearce (1996)"
     field_name = "Pearce96Nb"
+    description = 'Immobile-element proxy for the TAS classification of altered volcanic rocks (log Zr/Ti vs log Nb/Y), modified after Winchester & Floyd (1977).'
+    full_reference = "Pearce, J.A., 1996. A user's guide to basalt discrimination diagrams. In: Wyman, D.A. (Ed.), Trace Element Geochemistry of Volcanic Rocks: Applications for Massive Sulphide Exploration. Geological Association of Canada, Short Course Notes 12, 79-113."
 
     @classmethod
     def _get_fields(cls):
@@ -2483,6 +2531,8 @@ class Winchester_Floyd1977_NbY_ZrTi(PolygonDiagramMixin):
     name = "Zr/TiO2 vs Nb/Y"
     reference = "Winchester & Floyd (1977)"
     field_name = "WF1977_NbY"
+    description = 'Immobile-element classification of volcanic rocks (Zr/TiO2 vs Nb/Y, both ratios in ppm).'
+    full_reference = 'Winchester, J.A., Floyd, P.A., 1977. Geochemical discrimination of different magma series and their differentiation products using immobile elements. Chemical Geology 20, 325-343.'
 
     @classmethod
     def _get_fields(cls):
@@ -2619,6 +2669,8 @@ class Meschede1986_Ternary(PolygonDiagramMixin):
     name = "Zr/4 - Nb×2 - Y"
     reference = "Meschede (1986)"
     field_name = "Mesch1986"
+    description = 'Basalt tectonic discrimination: N-MORB, E-MORB, within-plate alkali basalts, within-plate tholeiites and volcanic-arc basalts.'
+    full_reference = 'Meschede, M., 1986. A method of discriminating between different types of mid-ocean ridge basalts and continental tholeiites with the Nb-Zr-Y diagram. Chemical Geology 56, 207-218.'
 
     @classmethod
     def _get_fields(cls):
@@ -2730,6 +2782,8 @@ class Hasterok2018_Sedimentary(PolygonDiagramMixin):
     name = "SiO2 - Al2O3+Fe2O3 - CaO+MgO (Sedimentary Rocks)"
     reference = "Hasterok et al. (2018), after Mason (1966)"
     field_name = "Hastrk2018"
+    description = 'Geochemical differentiation of sedimentary and metasedimentary rocks (sandstones, shales, carbonates, evaporites...).'
+    full_reference = 'Hasterok, D., Gard, M., Webb, J., 2018. On the radiogenic heat production of metamorphic, igneous, and sedimentary rocks. Geoscience Frontiers 9, 1777-1794; after Mason, B., 1966. Principles of Geochemistry, 3rd ed. Wiley, New York.'
 
     # Oxides required to plot a point; screened for availability up front
     # (see check_data_availability) since a layer missing one of these
@@ -2876,6 +2930,8 @@ class Pearce1984_YNb:
     name = "Nb vs Y"
     reference = "Pearce et al. (1984)"
     field_name = "Pearce84_Y"
+    description = 'Granite tectonic discrimination: volcanic-arc (VAG), syn-collisional (syn-COLG), within-plate (WPG) and ocean-ridge (ORG) granites. The broken line bounds ORG from anomalous ridges.'
+    full_reference = 'Pearce, J.A., Harris, N.B.W., Tindle, A.G., 1984. Trace element discrimination diagrams for the tectonic interpretation of granitic rocks. Journal of Petrology 25, 956-983.'
 
     @classmethod
     def classify_point(cls, x, y):
@@ -2959,6 +3015,8 @@ class Pearce1984_YNbRb:
     name = "Rb vs (Y+Nb)"
     reference = "Pearce et al. (1984)"
     field_name = "Pearce84Rb"
+    description = 'Granite tectonic discrimination: volcanic-arc (VAG), syn-collisional (syn-COLG), within-plate (WPG) and ocean-ridge (ORG) granites.'
+    full_reference = 'Pearce, J.A., Harris, N.B.W., Tindle, A.G., 1984. Trace element discrimination diagrams for the tectonic interpretation of granitic rocks. Journal of Petrology 25, 956-983.'
 
     @classmethod
     def classify_point(cls, x, y):
@@ -3040,6 +3098,8 @@ class PearceCann1973_ZrTi(PolygonDiagramMixin):
     name = "Ti vs Zr"
     reference = "Pearce & Cann (1973)"
     field_name = "PC1973ZrTi"
+    description = 'Basalt tectonic discrimination: island-arc tholeiites (IAT), calc-alkali basalts, MORB, and their overlap.'
+    full_reference = 'Pearce, J.A., Cann, J.R., 1973. Tectonic setting of basic volcanic rocks determined using trace element analyses. Earth and Planetary Science Letters 19, 290-300.'
 
     @classmethod
     def _get_fields(cls):
@@ -3114,6 +3174,8 @@ class Wilson1989_TAS(PolygonDiagramMixin):
     name = "Na2O + K2O vs SiO2"
     reference = "Wilson (1989) Plutonic Rocks"
     field_name = "Wilsn89TAS"
+    description = 'Total alkali vs silica classification of plutonic rocks; the curved line separates alkaline from subalkaline rocks.'
+    full_reference = 'Wilson, M., 1989. Igneous Petrogenesis. Unwin Hyman, London; after Cox, K.G., Bell, J.D., Pankhurst, R.J., 1979. The Interpretation of Igneous Rocks. George Allen & Unwin, London.'
     
     @classmethod
     def _get_fields(cls):
@@ -3286,6 +3348,8 @@ class Cox1979_TAS(PolygonDiagramMixin):
     name = "Na2O + K2O vs SiO2"
     reference = "Cox et al. (1979) Volcanic Rocks"
     field_name = "Cox79_TAS"
+    description = 'Total alkali vs silica classification of volcanic rocks; the curved line separates alkaline from subalkaline rocks.'
+    full_reference = 'Cox, K.G., Bell, J.D., Pankhurst, R.J., 1979. The Interpretation of Igneous Rocks. George Allen & Unwin, London.'
     # AKA Le Bas, 1986
 
     @classmethod
@@ -3631,17 +3695,21 @@ class ApatiteGroupPlot(PolygonDiagramMixin):
         return fid_to_scatter, category_artists
 
 
+# Hand-coded classification diagrams, keyed like the diagram-library records
+# ("group path/title") so they are listed among the library diagrams.
 DISCRIMINATION_DIAGRAMS = {
-    'Na2O + K2O vs SiO2 Plutonic (Wilson 1989)': Wilson1989_TAS,
-    'Na2O + K2O vs SiO2 Volcanic (Cox et al 1979)': Cox1979_TAS,
-    'Zr/Ti vs Nb/Y (Pearce 1996)': Pearce1996_NbY_ZrTi,
-    'Zr/TiO₂ vs Nb/Y (Winchester & Floyd 1977)': Winchester_Floyd1977_NbY_ZrTi,
-    'Zr/4-Nb×2-Y Ternary (Meschede 1986)': Meschede1986_Ternary,
-    'SiO2-Al2O3+Fe2O3-CaO+MgO Sedimentary Rocks (Hasterok et al. 2018)': Hasterok2018_Sedimentary,
-    'Nb vs Y (Pearce et al. 1984)': Pearce1984_YNb,
-    'Rb vs (Y+Nb) (Pearce et al. 1984)': Pearce1984_YNbRb,
-    'Ti vs Zr (Pearce & Cann 1973)': PearceCann1973_ZrTi
+    'Rock Classification/Major Elements/TAS Plutonic (Wilson, 1989)': Wilson1989_TAS,
+    'Rock Classification/Major Elements/TAS Volcanic (Cox et al, 1979)': Cox1979_TAS,
+    'Rock Classification/Major Elements/Sedimentary Rocks SiO2-Al2O3+Fe2O3-CaO+MgO (Hasterok et al, 2018)':
+        Hasterok2018_Sedimentary,
+    'Rock Classification/Trace Elements/Volcanic Rocks Modified (Pearce, 1996)': Pearce1996_NbY_ZrTi,
+    'Rock Classification/Trace Elements/Volcanic Rocks (Winchester & Floyd, 1977)': Winchester_Floyd1977_NbY_ZrTi,
+    'Rock Classification/Trace Elements/Basalt Zr-Nb-Y (Meschede, 1986)': Meschede1986_Ternary,
+    'Rock Classification/Trace Elements/Granite Nb vs Y (Pearce et al, 1984)': Pearce1984_YNb,
+    'Rock Classification/Trace Elements/Granite Y+Nb vs Rb (Pearce et al, 1984)': Pearce1984_YNbRb,
+    'Rock Classification/Trace Elements/Basalt Ti vs Zr (Pearce & Cann, 1973)': PearceCann1973_ZrTi,
 }
+DEFAULT_DIAGRAM = 'Rock Classification/Major Elements/TAS Plutonic (Wilson, 1989)'
 
 # Mineral classification plots, shown in the Minerals tab's plot-type dropdown.
 # Currently a single entry; more classification schemes can be added here
@@ -3649,6 +3717,522 @@ DISCRIMINATION_DIAGRAMS = {
 MINERALS_DIAGRAMS = {
     'Apatite – Sr/Y vs ΣLREE (La+Ce+Pr+Nd) – O’Sullivan et al. (2020)': ApatiteGroupPlot,
 }
+
+
+# =============================================================================
+# DIAGRAM LIBRARY (diagram_library.json)
+# =============================================================================
+# ~250 exploration, metamorphic, mineral-chemistry, molar-ratio and rock-
+# classification diagrams defined as data: each axis is a formula over
+# variables (an element or oxide in a given unit, or a layer field), and the
+# fields are polygons/lines in plot coordinates. LibraryDiagram turns one
+# record into a class with the same interface as the hand-written diagrams
+# above, so plotting and "Classify Layer" work identically.
+
+# FeO wt% per Fe2O3 wt% for the same amount of iron (0.8998).
+FEO_PER_FE2O3 = (2 * (ELEMENT_MOLAR_MASS['Fe'] + ELEMENT_MOLAR_MASS['O'])
+                 / (2 * ELEMENT_MOLAR_MASS['Fe'] + 3 * ELEMENT_MOLAR_MASS['O']))
+_UNIT_PER_PPM = {'ppm': 1.0, 'ppb': 1000.0, 'pct': 1e-4}
+
+
+@lru_cache(maxsize=256)
+def _upper_field_map(field_names):
+    return {name.upper(): name for name in field_names}
+
+
+@lru_cache(maxsize=256)
+def _total_iron_names(oxide):
+    return frozenset(v.upper() for v in _total_iron_field_variants(oxide))
+
+
+def _read_pct(feature, field_name):
+    raw = _read_numeric_field(feature, field_name)
+    return None if raw is None else _value_to_pct(raw, field_name, default_unit='pct')
+
+
+def explicit_iron_pct(feature, layer, oxide):
+    """FeO or Fe2O3 wt% reported on its own (ferrous or ferric iron), never
+    a total-iron field (FeOT, Fe2O3*...)."""
+    field = find_element_field(layer, oxide, allow_oxide_forms=False)
+    if field is None or field.upper() in _total_iron_names(oxide):
+        return None
+    _record_field_use(f'{oxide} (ferrous/ferric)', field)
+    return _read_pct(feature, field)
+
+
+def total_iron_pct(feature, layer, oxide):
+    """All iron expressed as `oxide` ('FeO' or 'Fe2O3') wt%, from the best
+    source available: a total-iron field (FeOT, Fe2O3T... either oxide), else
+    the separately reported FeO and Fe2O3 added up (or whichever of the two
+    exists, taken as total), else elemental Fe."""
+    as_feo = {'FeO': 1.0, 'Fe2O3': FEO_PER_FE2O3}
+    for source in TOTAL_IRON_OXIDES:
+        field = find_total_iron_field(layer, source)
+        pct = _read_pct(feature, field) if field else None
+        if pct is not None:
+            _record_field_use(f'{oxide} (total iron)', field)
+            return pct * as_feo[source] / as_feo[oxide]
+    feo = explicit_iron_pct(feature, layer, 'FeO')
+    fe2o3 = explicit_iron_pct(feature, layer, 'Fe2O3')
+    if feo is not None or fe2o3 is not None:
+        return ((feo or 0.0) + (fe2o3 or 0.0) * FEO_PER_FE2O3) / as_feo[oxide]
+    field = find_element_field(layer, 'Fe', allow_oxide_forms=False)
+    raw = _read_numeric_field(feature, field) if field else None
+    if raw is None:
+        return None
+    _record_field_use(f'{oxide} (total iron)', field)
+    return element_ppm_to_oxide_pct(oxide, _value_to_ppm(raw, field, default_unit='ppm'))
+
+
+def library_element_ppm(feature, layer, element):
+    """`element` in ppm from its own field or, failing that, from its oxide
+    (including oxides outside OXIDE_COMPOSITION, e.g. BaO, ZrO2, CO2)."""
+    if element == 'Fe':
+        field = find_element_field(layer, 'Fe', allow_oxide_forms=False)
+        raw = _read_numeric_field(feature, field) if field else None
+        if raw is not None:
+            _record_field_use('Fe', field)
+            return _value_to_ppm(raw, field, default_unit='ppm')
+        pct = total_iron_pct(feature, layer, 'Fe2O3')
+        return None if pct is None else oxide_pct_to_element_ppm('Fe2O3', pct)
+    value = get_element_ppm(feature, layer, element)
+    oxide = diagram_library.EXTRA_ELEMENT_OXIDES.get(element)
+    if value is None and oxide:
+        field = find_element_field(layer, oxide, allow_oxide_forms=False)
+        pct = _read_pct(feature, field) if field else None
+        if pct is not None:
+            _record_field_use(element, f'{field} (as {oxide})')
+            return pct * diagram_library.oxide_element_fraction(oxide) * 1e4
+    return value
+
+
+def library_oxide_pct(feature, layer, oxide):
+    """Any oxide in wt%: plain FeO/Fe2O3 mean total iron; other oxides come
+    from their own field or are calculated from the element."""
+    if oxide in TOTAL_IRON_OXIDES:
+        return total_iron_pct(feature, layer, oxide)
+    if oxide in OXIDE_COMPOSITION:
+        return get_oxide_pct(feature, layer, oxide)
+    field = find_element_field(layer, oxide, allow_oxide_forms=False)
+    pct = _read_pct(feature, field) if field else None
+    if pct is not None:
+        _record_field_use(oxide, field)
+        return pct
+    parsed = diagram_library.parse_oxide(oxide)
+    ppm = library_element_ppm(feature, layer, parsed[0]) if parsed else None
+    return None if ppm is None else ppm / 1e4 / diagram_library.oxide_element_fraction(oxide)
+
+
+def library_variable_value(feature, layer, spec):
+    """Value of a diagram variable: {'column': field name} read as is, or
+    {'element', 'unit'} with element an element, an oxide (FeO/Fe2O3 = total
+    iron, FeO*/Fe2O3* = ferrous/ferric iron), 'X-mol' (mol/kg) or another
+    component such as LOI, converted to the unit (pct, ppm, ppb, mol/kg)."""
+    column = spec.get('column')
+    if column is not None:
+        field = _upper_field_map(tuple(f.name() for f in layer.fields())).get(column.upper())
+        if field is not None:
+            _record_field_use(column, field)
+            return _read_numeric_field(feature, field)
+        match = re.match(r'^(\w+?)_(ppm|ppb|pct)$', column)
+        return library_variable_value(feature, layer, {'element': match.group(1), 'unit': match.group(2)}) \
+            if match else None
+    element, unit = spec['element'], spec['unit']
+    if element.endswith('-mol'):
+        base = element[:-4]
+        ppm = library_element_ppm(feature, layer, base)
+        return None if ppm is None else ppm / 1000.0 / diagram_library.ATOMIC_MASS[base]
+    if element in ('FeO*', 'Fe2O3*'):
+        pct = explicit_iron_pct(feature, layer, element[:-1])
+    elif diagram_library.parse_oxide(element):
+        pct = library_oxide_pct(feature, layer, element)
+    elif element in diagram_library.ATOMIC_MASS:
+        ppm = library_element_ppm(feature, layer, element)
+        return None if ppm is None else ppm * _UNIT_PER_PPM[unit]
+    else:  # LOI and other plain components
+        field = find_element_field(layer, element, allow_oxide_forms=False)
+        pct = _read_pct(feature, field) if field else None
+        if field:
+            _record_field_use(element, field)
+    return None if pct is None else pct * 1e4 * _UNIT_PER_PPM.get(unit, 1e-4)
+
+
+def _library_variable_available(layer, spec):
+    """Whether the layer has some field `spec` can be read from."""
+    names = tuple(f.name() for f in layer.fields())
+    column = spec.get('column')
+    if column is not None:
+        if column.upper() in _upper_field_map(names):
+            return True
+        match = re.match(r'^(\w+?)_(ppm|ppb|pct)$', column)
+        return bool(match) and _library_variable_available(layer, {'element': match.group(1)})
+    element = spec['element']
+    if element.endswith('-mol'):
+        element = element[:-4]
+    if element in ('FeO*', 'Fe2O3*'):
+        field = _find_element_field_in_names(names, element[:-1], False)
+        return field is not None and field.upper() not in _total_iron_names(element[:-1])
+    if element in ('Fe', 'FeO', 'Fe2O3'):
+        return any(find_total_iron_field(layer, ox) for ox in TOTAL_IRON_OXIDES) or \
+            any(_find_element_field_in_names(names, e, False) for e in ('Fe', 'FeO', 'Fe2O3'))
+    parsed = diagram_library.parse_oxide(element)
+    candidates = [element]
+    if parsed:
+        candidates.append(parsed[0])
+    else:
+        candidates += [o for o in (ELEMENT_TO_OXIDE.get(element),
+                                   diagram_library.EXTRA_ELEMENT_OXIDES.get(element)) if o]
+    return any(_find_element_field_in_names(names, c, False) for c in candidates)
+
+
+# =============================================================================
+# HARKER DIAGRAMS
+# =============================================================================
+# Major oxides (wt%; Fe2O3T/FeOT = total iron), Mg# and trace elements (ppm),
+# each plotted in its own panel against one common X variable (SiO2 by default).
+HARKER_TOTAL_IRON = {'Fe2O3T': 'Fe2O3', 'FeOT': 'FeO'}
+HARKER_OXIDES = ['SiO2', 'TiO2', 'Al2O3', 'Fe2O3T', 'FeOT', 'MnO', 'MgO', 'CaO', 'Na2O', 'K2O',
+                 'P2O5', 'Cr2O3', 'NiO']
+_HARKER_MAJOR_ELEMENTS = {'Si', 'Ti', 'Al', 'Fe', 'Mn', 'Mg', 'Ca', 'Na', 'K', 'P'}
+HARKER_VARIABLES = HARKER_OXIDES + ['Mg#'] + [
+    e for e in CUSTOM_XY_ELEMENTS
+    if e[0].isupper() and e not in OXIDE_COMPOSITION and e not in TOTAL_IRON_TERM_OXIDE
+    and e != 'Mg#' and e not in _HARKER_MAJOR_ELEMENTS]
+HARKER_DEFAULT_Y = ['TiO2', 'Al2O3', 'Fe2O3T', 'MgO', 'CaO', 'Na2O', 'K2O', 'P2O5']
+# Oxides summed for the volatile-free (anhydrous) recalculation to 100%.
+ANHYDROUS_OXIDES = ('SiO2', 'TiO2', 'Al2O3', 'Fe2O3T', 'MnO', 'MgO', 'CaO', 'Na2O', 'K2O', 'P2O5')
+HARKER_AUTO_COLUMNS = {1: 1, 2: 2, 3: 3, 4: 2, 5: 3, 6: 3, 9: 3}  # otherwise 4
+
+
+def harker_value(feature, layer, variable):
+    """Value of a Harker variable as stored (negative below-LOD codes kept):
+    oxide wt% (Fe2O3T/FeOT: total iron), Mg# (molar 100·Mg/(Mg+Fe), all iron
+    as FeO) or element ppm, each converted from whichever form the layer has."""
+    if variable in HARKER_TOTAL_IRON:
+        return total_iron_pct(feature, layer, HARKER_TOTAL_IRON[variable])
+    if variable in OXIDE_COMPOSITION:
+        return get_oxide_pct(feature, layer, variable)
+    if variable == 'Mg#':
+        mgo = get_oxide_pct(feature, layer, 'MgO')
+        feot = total_iron_pct(feature, layer, 'FeO')
+        if mgo is None or feot is None or mgo < 0 or feot < 0 or mgo + feot <= 0:
+            return None
+        mg = mgo / MW_MGO
+        return 100.0 * mg / (mg + feot / MW_FEO)
+    return library_element_ppm(feature, layer, variable)
+
+
+def harker_available(layer, variable):
+    """Whether the layer has some field `variable` can be read or calculated from."""
+    if variable == 'Mg#':
+        return harker_available(layer, 'MgO') and harker_available(layer, 'FeOT')
+    return _library_variable_available(layer, {'element': HARKER_TOTAL_IRON.get(variable, variable)})
+
+
+def harker_label(variable, anhydrous=False):
+    """Axis label of a Harker variable, with its unit."""
+    if variable == 'Mg#':
+        return 'Mg#'
+    if variable in HARKER_OXIDES:
+        return subscript_formula(variable) + (' (wt%, anhydrous)' if anhydrous else ' (wt%)')
+    return f'{variable} (ppm)'
+
+
+def _short_citation(record):
+    """'Author et al, 1999' from the diagram title, else the first line of
+    its reference (shortened), for the plot title."""
+    match = re.search(r'\(([^()]*\d{4}[^()]*)\)\s*$', record['title'])
+    if match:
+        return match.group(1)
+    first = record['reference'].split('\n')[0].strip()
+    return first if len(first) <= 90 else first[:87].rstrip() + '...'
+
+
+class LibraryDiagram:
+    """Diagram defined by a diagram_library.json record (see make_library_diagram)."""
+
+    record = {}
+    bdl_as_zero = False
+
+    @classmethod
+    def _logs(cls):
+        axes = cls.record['axes']
+        return (False, False) if cls.record['kind'] == 'ternary' else (axes[0]['log'], axes[1]['log'])
+
+    @classmethod
+    def _to_class_space(cls, x, y):
+        """Plot coordinates -> the space fields are tested in (log10 on log axes)."""
+        logx, logy = cls._logs()
+        if logx:
+            x = math.log10(x) if x > 0 else math.nan
+        if logy:
+            y = math.log10(y) if y > 0 else math.nan
+        return x, y
+
+    @classmethod
+    def _from_class_space(cls, x, y):
+        logx, logy = cls._logs()
+        return (10 ** x if logx else x), (10 ** y if logy else y)
+
+    @classmethod
+    def _compiled(cls):
+        """(expressions, axis functions, classification fields), built once.
+        Fields are the named, closed, visible polygons, smallest first so
+        that nested or overlapping fields resolve to the most specific one."""
+        cache = cls.__dict__.get('_cache')
+        if cache is None:
+            rec = cls.record
+            compile_expression = diagram_library.compile_expression
+            exprs = [(letter, compile_expression(text)[0]) for letter, text in rec['expressions']]
+            axes = [compile_expression(axis['expr'])[0] for axis in rec['axes']]
+            fields = []
+            for poly in rec['polys']:
+                if not (poly['closed'] and poly['visible'] and poly['name']) or len(poly['pts']) < 3:
+                    continue
+                pts = np.array([cls._to_class_space(x, y) for x, y in poly['pts']], dtype=float)
+                if not np.isfinite(pts).all():
+                    continue
+                xs, ys = pts[:, 0], pts[:, 1]
+                area = 0.5 * abs(np.dot(xs, np.roll(ys, 1)) - np.dot(ys, np.roll(xs, 1)))
+                fields.append((area, poly['name'].replace('\n', ' '), Path(np.vstack([pts, pts[:1]]))))
+            fields.sort(key=lambda field: field[0])
+            cache = cls._cache = (exprs, axes, fields)
+        return cache
+
+    @classmethod
+    def check_data_availability(cls, layer):
+        """Variables with no usable field in `layer` (none reported for
+        diagrams that count missing values as 0)."""
+        if cls.record['nulls_as_zero']:
+            return []
+        names = {'FeO*': 'FeO (ferrous iron, reported apart from total iron)',
+                 'Fe2O3*': 'Fe2O3 (ferric iron, reported apart from total iron)'}
+        missing = []
+        for spec in cls.record['variables'].values():
+            label = spec.get('column') or spec['element']
+            label = names.get(label, label[:-4] if label.endswith('-mol') else label)
+            if label not in missing and not _library_variable_available(layer, spec):
+                missing.append(label)
+        return missing
+
+    @classmethod
+    def _environment(cls, feature, layer):
+        rec = cls.record
+        missing = 0.0 if rec['nulls_as_zero'] else math.nan
+        env = {}
+        for letter, spec in rec['variables'].items():
+            value = library_variable_value(feature, layer, spec)
+            if value is not None and value < 0:  # below detection limit, negative-coded
+                value = 0.0 if cls.bdl_as_zero else None
+            env[letter] = missing if value is None else value
+        for letter, fn in cls._compiled()[0]:
+            env[letter] = fn(env)
+        return env
+
+    @classmethod
+    def calculate_coordinates(cls, feature, layer):
+        """(x, y), or (a, b, c) in this module's ternary order (bottom-left,
+        bottom-right, top); Nones when the point can't be calculated."""
+        axes_def = cls.record['axes']
+        env = cls._environment(feature, layer)
+        values = []
+        for fn, axis in zip(cls._compiled()[1], axes_def):
+            value = fn(env)
+            if not math.isfinite(value) or (axis['log'] and value <= 0):
+                return (None,) * len(axes_def)
+            values.append(float(value))
+        if cls.record['kind'] == 'ternary':
+            top, left, right = values  # the library's A, B, C axes
+            if top + left + right <= 0:
+                return None, None, None
+            return left, right, top
+        return tuple(values)
+
+    @classmethod
+    def classify_point(cls, *coords):
+        if not coords or any(c is None for c in coords):
+            return None
+        x, y = ternary_to_cartesian(*coords) if len(coords) == 3 else coords
+        point = cls._to_class_space(x, y)
+        if not all(math.isfinite(v) for v in point):
+            return None
+        for _, name, path in cls._compiled()[2]:
+            if path.contains_point(point):
+                return name
+        return None
+
+    @classmethod
+    def _label_position(cls, poly):
+        if poly['label']:
+            return poly['label']
+        pts = np.array([cls._to_class_space(x, y) for x, y in poly['pts']], dtype=float)
+        pts = pts[np.isfinite(pts).all(axis=1)]
+        if not len(pts):
+            return None
+        centre = pts.mean(axis=0) if poly['closed'] else pts[len(pts) // 2]
+        return cls._from_class_space(*centre)
+
+    @classmethod
+    def _draw_geometry(cls, ax, show_labels):
+        rec = cls.record
+        for poly in rec['polys']:
+            if not poly['visible']:
+                continue
+            pts = np.asarray(poly['pts'], dtype=float)
+            colour = tuple(c / 255.0 for c in poly['color'])
+            if poly['closed']:
+                pts = np.vstack([pts, pts[:1]])
+                ax.fill(pts[:, 0], pts[:, 1], color=colour, alpha=0.08, linewidth=0, zorder=1)
+            ax.plot(pts[:, 0], pts[:, 1], color=colour, linewidth=1.0, zorder=2)
+            if show_labels and poly['name']:
+                position = cls._label_position(poly)
+                if position is not None:
+                    ax.text(position[0], position[1], poly['name'], fontsize=8, ha='center', va='center',
+                            rotation=math.degrees(poly['angle']), color=tuple(0.6 * c for c in colour), zorder=3,
+                            clip_on=True)
+        if show_labels:
+            for label in rec['labels']:
+                ax.text(label['xy'][0], label['xy'][1], label['name'], fontsize=8, ha='center',
+                        va='center', rotation=math.degrees(label['angle']),
+                        color=tuple(0.6 * c / 255.0 for c in label['color']), zorder=3, clip_on=True)
+        for point in rec['points']:
+            colour = tuple(c / 255.0 for c in point['color'])
+            ax.scatter([point['xy'][0]], [point['xy'][1]], s=25, color=colour, edgecolors='black',
+                       linewidths=0.5, zorder=4)
+            if show_labels:
+                ax.annotate(point['name'], point['xy'], xytext=(4, 4), textcoords='offset points',
+                            fontsize=7, color=tuple(0.6 * c for c in colour), zorder=4)
+
+    @classmethod
+    def _set_limits(cls, ax, data):
+        """Axis limits from the diagram's view (or its geometry), widened to
+        show every plotted sample."""
+        rec = cls.record
+        xs, ys = [], []
+        if rec['bounds']:
+            bx, by, bw, bh = rec['bounds']
+            xs += [bx, bx + bw]
+            ys += [by, by + bh]
+        else:
+            for poly in rec['polys']:
+                if poly['visible']:
+                    xs += [p[0] for p in poly['pts']]
+                    ys += [p[1] for p in poly['pts']]
+            for item in rec['labels'] + rec['points']:
+                xs.append(item['xy'][0])
+                ys.append(item['xy'][1])
+        for coords in data:
+            if coords[0] is not None and coords[1] is not None:
+                xs.append(coords[0])
+                ys.append(coords[1])
+        for values, log, setter in ((xs, cls._logs()[0], ax.set_xlim), (ys, cls._logs()[1], ax.set_ylim)):
+            values = np.asarray(values, dtype=float)
+            values = values[np.isfinite(values) & ((values > 0) if log else True)]
+            if not len(values):
+                continue
+            if log:
+                values = np.log10(values)
+            low, high = values.min(), values.max()
+            pad = (high - low) * 0.04 or (0.5 if log else max(abs(low) * 0.1, 1.0))
+            low, high = low - pad, high + pad
+            setter(*((10 ** low, 10 ** high) if log else (low, high)))
+
+    @classmethod
+    def _draw_lines(cls, ax, show_labels):
+        """y = m*x + c reference lines across the current x range."""
+        x0, x1 = ax.get_xlim()
+        y_limits = ax.get_ylim()
+        xs = np.linspace(x0, x1, 2)
+        for line in cls.record['lines']:
+            colour = tuple(c / 255.0 for c in line['color'])
+            ax.plot(xs, line['m'] * xs + line['c'], color=colour, linewidth=1.0, linestyle='--', zorder=2)
+            if show_labels and line['name']:
+                x = x0 + 0.85 * (x1 - x0)
+                ax.text(x, line['m'] * x + line['c'], line['name'], fontsize=8, ha='center', va='bottom',
+                        color=tuple(0.6 * c for c in colour), zorder=3, clip_on=True)
+        ax.set_xlim(x0, x1)
+        ax.set_ylim(*y_limits)
+
+    @classmethod
+    def plot(cls, ax, data, sample_names, show_legend=True, show_category_legend=True, sample_colors=None,
+             category_colors=None, sample_markers=None, category_markers=None, n_samples=None, fids=None,
+             sample_sizes=None):
+        rec = cls.record
+        ternary = rec['kind'] == 'ternary'
+        if ternary:
+            top, left, right = (axis['label'] for axis in rec['axes'])
+            plot_ternary_axes(ax, labels=[left, right, top])
+        else:
+            logx, logy = cls._logs()
+            if logx:
+                ax.set_xscale('log')
+            if logy:
+                ax.set_yscale('log')
+        cls._draw_geometry(ax, show_legend)
+
+        if sample_colors is None:
+            sample_colors = plt.cm.tab10(np.linspace(0, 1, min(len(data), 10)))
+        fid_to_scatter, category_artists = _scatter_grouped(ax, data, fids or [], sample_names,
+                                                            sample_colors, sample_markers,
+                                                            show_category_legend, category_colors,
+                                                            sample_sizes=sample_sizes)
+        if not ternary:
+            ax.set_xlabel(subscript_formula(rec['axes'][0]['label']), fontsize=12)
+            ax.set_ylabel(subscript_formula(rec['axes'][1]['label']), fontsize=12)
+            cls._set_limits(ax, data)
+            cls._draw_lines(ax, show_legend)
+        n_str = f' (n={n_samples})' if n_samples is not None else ''
+        ax.set_title(f'{subscript_formula(rec["name"])}{n_str}\n{cls.reference}', fontsize=11)
+
+        if show_category_legend and category_colors and len(category_colors) > 0:
+            ncol = legend_ncol(ax, ax.get_legend_handles_labels()[1], 8)
+            ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.08 if ternary else -0.12), fontsize=8,
+                      ncol=ncol, framealpha=0.9, borderaxespad=0.)
+        return fid_to_scatter, category_artists
+
+
+def make_library_diagram(record):
+    """A LibraryDiagram subclass for one diagram_library.json record."""
+    return type(f"Library_{record['field_name']}", (LibraryDiagram,), {
+        'record': record,
+        'name': record['name'],
+        'reference': _short_citation(record),
+        'full_reference': record['reference'],
+        'description': '\n'.join(record['comments']),
+        'field_name': record['field_name'],
+    })
+
+
+LIBRARY_DIAGRAMS = {record['id']: make_library_diagram(record)
+                    for record in diagram_library.load_diagram_library()}
+
+# Every diagram of the Discrimination/Classification tab by key ("group
+# path/title"), and the tab's groups, both sorted alphabetically, as
+# [(group title, [(diagram title, key), ...]), ...].
+ALL_DIAGRAMS = {**DISCRIMINATION_DIAGRAMS, **LIBRARY_DIAGRAMS}
+
+
+def _build_diagram_groups():
+    groups = {}
+    for key in ALL_DIAGRAMS:
+        group, title = key.rsplit('/', 1)
+        groups.setdefault(group.replace('/', ' / '), []).append((title, key))
+    return [(group, sorted(items, key=lambda item: item[0].lower()))
+            for group, items in sorted(groups.items(), key=lambda item: item[0].lower())]
+
+
+DIAGRAM_GROUPS = _build_diagram_groups()
+
+
+def diagram_tooltip(diagram_class):
+    """Description and full reference of a diagram, for tooltips."""
+    parts = []
+    description = getattr(diagram_class, 'description', '')
+    if description:
+        parts.append(description)
+    parts.append('Reference: ' + getattr(diagram_class, 'full_reference', diagram_class.reference))
+    parts.append(f"Classification field: {diagram_class.field_name}")
+    return '\n\n'.join(parts)
 
 
 # =============================================================================
@@ -4283,13 +4867,37 @@ class GeochemistryDockWidget(QDockWidget):
 
         spider_setup_layout = self._loose_section(spider_layout, "Normalization and Elements")
         self.norm_combo = QComboBox()
+        self.norm_combo.setSizeAdjustPolicy(QComboBox_AdjustToMinimumContents)
+        self.norm_combo.setMinimumContentsLength(16)
+        add_combo_header(self.norm_combo, "Common normalisations")
         for norm_name, norm_values in NORMALIZATION_OPTIONS:
             self.norm_combo.addItem(norm_name, norm_values)
+        group = None
+        for record in diagram_library.load_spider_library():
+            if record['group'] != group:
+                group = record['group']
+                add_combo_header(self.norm_combo, group)
+            self.norm_combo.addItem(record['name'], record['values'])
+            index = self.norm_combo.count() - 1
+            self.norm_combo.setItemData(index, record['order'], SPIDER_ORDER_ROLE)
+            self.norm_combo.setItemData(index, '\n'.join(
+                [f"Elements: {' '.join(record['order'])}", *record['comments'],
+                 f"Reference: {record['reference']}"]), Qt_ToolTipRole)
+        self.norm_combo.setCurrentIndex(1)
+        fit_popup_width(self.norm_combo)
         spider_setup_layout.addLayout(self._label_row("Normalize:", self.norm_combo))
 
         self.order_combo = QComboBox()
-        self.order_combo.addItems(["REE Only (La-Lu)", "Extended (Ba-Yb)", "Extended Alt (Cs-Lu)"])
+        self.order_combo.addItems(["REE Only (La-Lu)", "Extended (Ba-Yb)", "Extended Alt (Cs-Lu)",
+                                   "As listed in the normalisation"])
+        self.order_combo.setItemData(3, "The normalisation's own elements, in its own order\n"
+                                        "(e.g. PGE, transition metals or a reference material).",
+                                     Qt_ToolTipRole)
         spider_setup_layout.addLayout(self._label_row("Elements:", self.order_combo))
+        # Library normalisations (PGE, transition metals, reference materials...)
+        # rarely cover the standard element lists: show their own elements.
+        self.norm_combo.currentIndexChanged.connect(
+            lambda _: self.norm_combo.currentData(SPIDER_ORDER_ROLE) and self.order_combo.setCurrentIndex(3))
 
         spider_display_layout = self._loose_section(spider_layout, "Display")
         self.spider_legend = QCheckBox("Legend")
@@ -4325,9 +4933,24 @@ class GeochemistryDockWidget(QDockWidget):
         discrim_layout.setSpacing(5)
 
         discrim_diagram_layout = self._loose_section(discrim_layout, "Diagram")
+        self.diagram_group_combo = QComboBox()
         self.diagram_combo = QComboBox()
-        self.diagram_combo.addItems(list(DISCRIMINATION_DIAGRAMS.keys()))
-        discrim_diagram_layout.addWidget(self.diagram_combo)
+        for combo in (self.diagram_group_combo, self.diagram_combo):
+            combo.setSizeAdjustPolicy(QComboBox_AdjustToMinimumContents)
+            combo.setMinimumContentsLength(16)
+        for group, items in DIAGRAM_GROUPS:
+            self.diagram_group_combo.addItem(f"{group} ({len(items)})", group)
+        fit_popup_width(self.diagram_group_combo)
+        discrim_diagram_layout.addLayout(self._label_row("Group:", self.diagram_group_combo))
+        discrim_diagram_layout.addLayout(self._label_row("Diagram:", self.diagram_combo))
+        self.diagram_info = QLabel()
+        self.diagram_info.setWordWrap(True)
+        self.diagram_info.setStyleSheet("color: gray; font-style: italic;")
+        discrim_diagram_layout.addWidget(self.diagram_info)
+        self.diagram_group_combo.currentIndexChanged.connect(self._populate_diagram_combo)
+        self.diagram_combo.currentIndexChanged.connect(self._update_diagram_info)
+        self._populate_diagram_combo()
+        self.select_diagram(DEFAULT_DIAGRAM, show_tab=False)
 
         discrim_display_layout = self._loose_section(discrim_layout, "Display Options")
         self.discrim_legend = QCheckBox("Field Legend")
@@ -4336,13 +4959,31 @@ class GeochemistryDockWidget(QDockWidget):
         self.discrim_category_legend.setChecked(True)
         discrim_display_layout.addLayout(self._checkbox_row(self.discrim_legend, self.discrim_category_legend))
 
-        self.discrim_bdl_as_zero = QCheckBox("Treat below-LOD (negative-coded) oxide values as 0")
+        self.discrim_bdl_as_zero = QCheckBox("Treat below-LOD (negative-coded) values as 0")
         self.discrim_bdl_as_zero.setChecked(False)
         self.discrim_bdl_as_zero.setToolTip(
-            "Applies to diagrams that support it (e.g. Hasterok et al. 2018).\n"
-            "Unchecked (default): points with a negative-coded oxide value are discarded.\n"
-            "Checked: negative-coded oxide values are substituted with 0 instead.")
+            "Applies to diagrams that support it (Hasterok et al. 2018 and the library diagrams).\n"
+            "Unchecked (default): points with a negative-coded value are discarded.\n"
+            "Checked: negative-coded values are substituted with 0 instead.")
         discrim_display_layout.addWidget(self.discrim_bdl_as_zero)
+
+        discrim_workflow_layout = self._loose_section(discrim_layout, "Workflows", expanded=False)
+        self.workflow_combo = QComboBox()
+        self.workflow_combo.setSizeAdjustPolicy(QComboBox_AdjustToMinimumContents)
+        self.workflow_combo.setMinimumContentsLength(16)
+        for workflow in workflows.WORKFLOWS:
+            self.workflow_combo.addItem(workflow['name'])
+            self.workflow_combo.setItemData(self.workflow_combo.count() - 1,
+                                            workflow['summary'], Qt_ToolTipRole)
+        fit_popup_width(self.workflow_combo)
+        workflow_btn = QPushButton("Open Workflow…")
+        workflow_btn.setToolTip("Step-by-step guided routine: each step explains what to look for\n"
+                                "and runs its plots and classifications on the current layer.")
+        workflow_btn.clicked.connect(self.open_workflow)
+        workflow_row = QHBoxLayout()
+        workflow_row.addWidget(self.workflow_combo, 1)
+        workflow_row.addWidget(workflow_btn, 0)
+        discrim_workflow_layout.addLayout(workflow_row)
 
         self._group_section(discrim_layout, self._create_bubble_size_group('discrim', CUSTOM_XY_ELEMENTS, editable=True))
         discrim_layout.addStretch()
@@ -4486,6 +5127,70 @@ class GeochemistryDockWidget(QDockWidget):
         custom_xy_outer_layout.addWidget(custom_xy_subtabs)
 
         self.tab_widget.addTab(custom_xy_tab, "Custom XY")
+
+        # Tab: Harker diagrams (one panel per variable against a common X)
+        harker_tab = QWidget()
+        harker_layout = QVBoxLayout(harker_tab)
+        harker_layout.setSpacing(5)
+
+        harker_vars_layout = self._loose_section(harker_layout, "Variables")
+        self.harker_x_combo = QComboBox()
+        self.harker_x_combo.addItems(HARKER_VARIABLES)
+        self.harker_x_combo.setCurrentText('SiO2')
+        self.harker_x_combo.setToolTip("Variable on the X axis of every panel (SiO2 for classic Harker "
+                                       "diagrams, MgO for Fenner diagrams).")
+        harker_vars_layout.addLayout(self._label_row("X axis:", self.harker_x_combo))
+        self.harker_y_combo = _CheckableComboBox()
+        self.harker_y_combo.addItems(HARKER_VARIABLES)
+        self.harker_y_combo.set_checked_items(HARKER_DEFAULT_Y)
+        self.harker_y_combo.setMinimumContentsLength(16)
+        self.harker_y_combo.setSizeAdjustPolicy(QComboBox_AdjustToMinimumContents)
+        self.harker_y_combo.checkedChanged.connect(lambda: self.harker_y_combo.setToolTip(
+            "One panel per ticked variable, in the order ticked:\n" + self.harker_y_combo.currentText()))
+        y_row = self._label_row("Panels (Y):", self.harker_y_combo, self._tick_list_menu_button(self.harker_y_combo),
+                                expand_index=0)
+        harker_vars_layout.addLayout(y_row)
+        harker_hint = QLabel(
+            "Oxides in wt% (Fe2O3T / FeOT: total iron), Mg# = 100·Mg/(Mg+Fe) molar with all iron as "
+            "FeO, trace elements in ppm, each converted from whichever element or oxide field the "
+            "layer has.")
+        harker_hint.setWordWrap(True)
+        harker_hint.setStyleSheet("color: gray; font-style: italic;")
+        harker_vars_layout.addWidget(harker_hint)
+
+        harker_data_layout = self._loose_section(harker_layout, "Data")
+        self.harker_anhydrous = QCheckBox("Recalculate oxides to 100% volatile-free (anhydrous)")
+        self.harker_anhydrous.setToolTip(
+            "Scale the oxides of each sample so that " + " + ".join(ANHYDROUS_OXIDES) +
+            " = 100 wt% (missing oxides count as 0), removing the dilution by LOI/volatiles. "
+            "Trace elements and Mg# are left as they are.")
+        harker_data_layout.addWidget(self.harker_anhydrous)
+        self.harker_bdl_half = QCheckBox("Plot below-LOD (negative-coded) values at half the detection limit")
+        self.harker_bdl_half.setToolTip("Otherwise a negative-coded value (e.g. -0.01 for < 0.01) is left out "
+                                        "of its panel.")
+        harker_data_layout.addWidget(self.harker_bdl_half)
+
+        harker_display_layout = self._loose_section(harker_layout, "Display")
+        self.harker_y_scale_combo = QComboBox()
+        self.harker_y_scale_combo.addItems(["Linear", "Log"])
+        self.harker_columns_spin = QSpinBox()
+        self.harker_columns_spin.setRange(0, 6)
+        self.harker_columns_spin.setSpecialValueText("Auto")
+        self.harker_columns_spin.setToolTip("Number of panel columns (Auto: from the number of panels).")
+        harker_display_layout.addLayout(self._label_row(
+            "Y scale:", self.harker_y_scale_combo, QLabel("Columns:"), self.harker_columns_spin,
+            trailing_stretch=True))
+        self.harker_legend = QCheckBox("Legend")
+        self.harker_legend.setChecked(True)
+        self.harker_markers = QCheckBox("Markers")
+        self.harker_markers.setChecked(True)
+        harker_display_layout.addLayout(self._checkbox_row(self.harker_legend, self.harker_markers))
+
+        self._group_section(harker_layout, self._create_bubble_size_group('harker', CUSTOM_XY_ELEMENTS,
+                                                                          editable=True))
+        harker_layout.addStretch()
+
+        self.tab_widget.addTab(harker_tab, "Harker")
 
         # Tab 4: Custom Ternary Plot
         custom_tern_tab = QWidget()
@@ -5031,21 +5736,25 @@ class GeochemistryDockWidget(QDockWidget):
         self._sync_colour_by_widgets()
 
     def _apply_colour_by(self, fig, ax, layer, fid_to_scatter=None, line_to_fid=None,
-                         legend_artists=None):
+                         legend_artists=None, colorbar_kwargs=None):
         """Colour a plot's samples by the "Colour by" field, if one is chosen.
 
-        Scatter points (`fid_to_scatter`: fid -> (collection, index)) get one
-        colour each, spider-diagram lines (`line_to_fid`) one colour per
-        sample. The colours are kept on the artists (`_value_colours` /
-        `_value_colour`) so the style panel's category edits keep them; the
-        category legend swatches turn grey (symbol shape only) and a colour
-        bar is added. Negative values follow the Custom XY tab's
-        below-detection-limit substitution when it is on."""
+        Scatter points (`fid_to_scatter`: fid -> (collection, index), or a
+        list of such maps for several axes) get one colour each,
+        spider-diagram lines (`line_to_fid`) one colour per sample. The
+        colours are kept on the artists (`_value_colours` / `_value_colour`)
+        so the style panel's category edits keep them; the category legend
+        swatches turn grey (symbol shape only) and a colour bar is added,
+        beside `ax` unless `colorbar_kwargs` (for fig.colorbar) place it.
+        Negative values follow the Custom XY tab's below-detection-limit
+        substitution when it is on. Returns whether samples were coloured."""
         field = self.colour_by_combo.currentData()
         field_index = layer.fields().lookupField(field) if field else -1
         if field_index == -1:
             return
-        fids = list(fid_to_scatter) if fid_to_scatter else list((line_to_fid or {}).values())
+        scatter_maps = fid_to_scatter if isinstance(fid_to_scatter, list) else [fid_to_scatter or {}]
+        fids = list(dict.fromkeys(fid for scatter_map in scatter_maps for fid in scatter_map)) \
+            or list((line_to_fid or {}).values())
         if not fids:
             return
         request = QgsFeatureRequest().setFilterFids(fids).setSubsetOfAttributes([field_index])
@@ -5067,8 +5776,9 @@ class GeochemistryDockWidget(QDockWidget):
         colour_of = dict(zip(fids, map(tuple, colours)))
 
         rows_by_collection = {}
-        for fid, (collection, index) in (fid_to_scatter or {}).items():
-            rows_by_collection.setdefault(collection, {})[index] = colour_of[fid]
+        for scatter_map in scatter_maps:
+            for fid, (collection, index) in scatter_map.items():
+                rows_by_collection.setdefault(collection, {})[index] = colour_of[fid]
         for collection, rows in rows_by_collection.items():
             missing = mcolors.to_rgba(MISSING_COLOUR)
             collection._value_colours = np.array(
@@ -5097,7 +5807,8 @@ class GeochemistryDockWidget(QDockWidget):
                     swatch.set_facecolor(swatch._value_colour)
 
         value_colour_bar(fig, mappable, layer.attributeDisplayName(field_index), fontsize=11,
-                         ax=ax, fraction=0.035, pad=0.02)
+                         **(colorbar_kwargs or dict(ax=ax, fraction=0.035, pad=0.02)))
+        return True
 
     # ------------------------------------------------------------------
     # Layer symbology bridge (map <-> plot category styles)
@@ -5151,7 +5862,8 @@ class GeochemistryDockWidget(QDockWidget):
         layer = QgsProject.instance().mapLayer(self.layer_combo.currentData())
         return symbology_bridge.read_layer_category_styles(layer, self._current_category_field())
 
-    BUBBLE_TAB_PREFIXES = ('spider', 'discrim', 'custom', 'tern', 'minerals', 'petro')
+    # Plot tabs in order: each tab's key, also its bubble-size control prefix.
+    BUBBLE_TAB_PREFIXES = ('spider', 'discrim', 'custom', 'harker', 'tern', 'minerals', 'petro')
 
     def _tab_bubble_prefix(self, index=None):
         """Bubble-size control prefix of a plot tab (current tab by default)."""
@@ -5810,11 +6522,9 @@ class GeochemistryDockWidget(QDockWidget):
     def get_element_order(self):
         """Get the element order for spider diagrams."""
         index = self.order_combo.currentIndex()
-        if index == 1:
-            return EXTENDED_SPIDER_ORDER
-        elif index == 0:
-            return REE_ORDER
-        return EXTENDED_ORDER_ALT
+        if index == 3:
+            return self.norm_combo.currentData(SPIDER_ORDER_ROLE) or list(self.get_normalization_values())
+        return (REE_ORDER, EXTENDED_SPIDER_ORDER, EXTENDED_ORDER_ALT)[index]
 
     def get_normalization_info(self):
         """Get selected normalisation label and values for spider diagrams."""
@@ -5871,18 +6581,16 @@ class GeochemistryDockWidget(QDockWidget):
         global _FIELD_USAGE
         _FIELD_USAGE = {}
         try:
-            if self.tab_widget.currentIndex() == 0:
-                self.generate_spider_diagram(layer, features, sample_names)
-            elif self.tab_widget.currentIndex() == 1:
-                self.generate_discrimination_diagram(layer, features, sample_names)
-            elif self.tab_widget.currentIndex() == 2:
-                self.generate_custom_xy_plot(layer, features, sample_names)
-            elif self.tab_widget.currentIndex() == 3:
-                self.generate_custom_ternary_plot(layer, features, sample_names)
-            elif self.tab_widget.currentIndex() == 4:
-                self.generate_minerals_plot(layer, features, sample_names)
-            elif self.tab_widget.currentIndex() == 5:
-                self.generate_petrophysics_plot(layer, features, sample_names)
+            generate = {
+                'spider': self.generate_spider_diagram,
+                'discrim': self.generate_discrimination_diagram,
+                'custom': self.generate_custom_xy_plot,
+                'harker': self.generate_harker_diagrams,
+                'tern': self.generate_custom_ternary_plot,
+                'minerals': self.generate_minerals_plot,
+                'petro': self.generate_petrophysics_plot,
+            }[self._tab_bubble_prefix()]
+            generate(layer, features, sample_names)
         finally:
             usage, _FIELD_USAGE = _FIELD_USAGE, None
             if usage:
@@ -6005,13 +6713,23 @@ class GeochemistryDockWidget(QDockWidget):
 
         ax.set_yscale('log')
         ax.set_xlim(-0.5, len(element_order) - 0.5)
-        ax.set_ylim(0.1, 1000)
+        # 0.1-1000 unless the data reach beyond (e.g. ore-grade samples over a
+        # reference material), widened to whole decades.
+        finite = np.asarray(plot_data, dtype=float)
+        finite = finite[np.isfinite(finite) & (finite > 0)]
+        y_low, y_high = 0.1, 1000.0
+        if finite.size:
+            y_low = min(y_low, 10 ** math.floor(math.log10(finite.min())))
+            y_high = max(y_high, 10 ** math.ceil(math.log10(finite.max())))
+        ax.set_ylim(y_low, y_high)
         ax.set_xticks(x_positions)
-        ax.set_xticklabels(element_order, fontsize=10)
+        many = len(element_order) > 30
+        ax.set_xticklabels(element_order, fontsize=8 if many else 10, rotation=90 if many else 0)
 
         # Only the reservoir (e.g. "Chondrite"): the full reference is in the
         # title, and the full name is longer than the axes are tall.
-        ax.set_ylabel(f"Sample / {norm_name.split(' - ')[0]}", fontsize=12)
+        reservoir = re.sub(r'\s*\([^()]*\d{4}[^()]*\)$', '', norm_name.split(' - ')[0])
+        ax.set_ylabel(f"Sample / {reservoir}", fontsize=12)
         ax.yaxis.set_major_formatter(ticker.ScalarFormatter())
         ax.yaxis.set_major_locator(ticker.LogLocator(base=10.0, numticks=10))
         ax.grid(True, which='major', axis='y', linestyle='-', alpha=0.3)
@@ -6064,6 +6782,50 @@ class GeochemistryDockWidget(QDockWidget):
             restyle_layer_categories=False)
         self.current_fig = fig
 
+    def _current_diagram_class(self):
+        """Diagram class picked in the Discrimination/Classification tab."""
+        return ALL_DIAGRAMS.get(self.diagram_combo.currentData()) or ALL_DIAGRAMS[DEFAULT_DIAGRAM]
+
+    def _populate_diagram_combo(self):
+        """Fill the Diagram dropdown with the diagrams of the selected group."""
+        items = dict(DIAGRAM_GROUPS).get(self.diagram_group_combo.currentData(), [])
+        self.diagram_combo.blockSignals(True)
+        self.diagram_combo.clear()
+        for display_name, key in items:
+            self.diagram_combo.addItem(display_name, key)
+            self.diagram_combo.setItemData(self.diagram_combo.count() - 1,
+                                           diagram_tooltip(ALL_DIAGRAMS[key]), Qt_ToolTipRole)
+        self.diagram_combo.blockSignals(False)
+        fit_popup_width(self.diagram_combo)
+        self._update_diagram_info()
+
+    def _update_diagram_info(self):
+        diagram_class = self._current_diagram_class()
+        self.diagram_info.setText(f"{diagram_class.reference} · field: {diagram_class.field_name}")
+        tooltip = diagram_tooltip(diagram_class)
+        self.diagram_info.setToolTip(tooltip)
+        self.diagram_combo.setToolTip(tooltip)
+
+    def select_diagram(self, key, show_tab=True):
+        """Select diagram `key` (see ALL_DIAGRAMS) in the Discrimination/
+        Classification tab, showing the tab if `show_tab`. Returns success."""
+        for group_index, (_, items) in enumerate(DIAGRAM_GROUPS):
+            for item_index, (_, item_key) in enumerate(items):
+                if item_key == key:
+                    self.diagram_group_combo.setCurrentIndex(group_index)
+                    self.diagram_combo.setCurrentIndex(item_index)
+                    if show_tab:
+                        self.tab_widget.setCurrentIndex(1)
+                    return True
+        return False
+
+    def open_workflow(self):
+        """Open the guided workflow chosen in the Workflows section."""
+        workflow = workflows.WORKFLOWS[self.workflow_combo.currentIndex()]
+        dialog = workflows.WorkflowDialog(self, workflow)
+        dialog.show()
+        self._workflow_dialogs = [d for d in getattr(self, '_workflow_dialogs', []) if d.isVisible()] + [dialog]
+
     def _prepare_diagram_for_run(self, diagram_class, layer):
         """First-screening + option wiring shared by 'Generate Diagram' and
         'Classify Layer' for discrimination-diagram classes.
@@ -6086,8 +6848,8 @@ class GeochemistryDockWidget(QDockWidget):
             if missing:
                 reply = QMessageBox.warning(
                     self, "Missing Required Geochemical Data",
-                    f"Layer '{layer.name()}' has no usable field (as oxide wt% or a "
-                    f"convertible elemental/ppm field) for the following oxide(s) "
+                    f"Layer '{layer.name()}' has no usable field (in any unit, as element "
+                    f"or oxide) for the following variable(s) "
                     f"required by '{diagram_class.name}':\n\n" + "\n".join(missing) +
                     "\n\nEvery point will be excluded from this diagram until these "
                     "are available. Continue anyway?",
@@ -6104,54 +6866,62 @@ class GeochemistryDockWidget(QDockWidget):
             QMessageBox.warning(self, "Warning", "Please select a valid layer.")
             return
 
-        if self.tab_widget.currentIndex() == 4:
+        if self._tab_bubble_prefix() == 'minerals':
             diagram_class = MINERALS_DIAGRAMS[self.minerals_combo.currentText()]
         else:
-            diagram_name = self.diagram_combo.currentText()
-            diagram_class = DISCRIMINATION_DIAGRAMS[diagram_name]
-        field_name = diagram_class.field_name
+            diagram_class = self._current_diagram_class()
+        self.classify_layer(layer, diagram_class)
 
+    def classify_layer(self, layer, diagram_class, show_message=True):
+        """Write the field each feature of `layer` falls in on `diagram_class`
+        to the diagram's classification field (NULL outside all fields), and
+        pick that field as the Category. Returns the field name, or None if
+        the run was cancelled or failed."""
         if not self._prepare_diagram_for_run(diagram_class, layer):
-            return
+            return None
+        labels = {feature.id(): diagram_class.classify_point(
+                      *diagram_class.calculate_coordinates(feature, layer))
+                  for feature in layer.getFeatures()}
+        field_name = diagram_class.field_name
+        if not self.write_text_field(layer, field_name, labels):
+            return None
+        if show_message:
+            n_classified = sum(label is not None for label in labels.values())
+            QMessageBox.information(
+                self, "Classification Complete",
+                f"Field '{field_name}' written to layer '{layer.name()}'.\n"
+                f"{n_classified} of {len(labels)} features assigned a domain label.\n"
+                f"Features outside all known fields have NULL.")
+        self.use_category_field(field_name)
+        return field_name
 
-        if not layer.isEditable():
-            if not layer.startEditing():
-                QMessageBox.critical(self, "Error",
-                    f"Cannot edit layer '{layer.name()}'. Make sure it is not read-only.")
-                return
-
-        # Add the field if it doesn't exist yet
+    def write_text_field(self, layer, field_name, values):
+        """Write {feature id: text or None} to the text field `field_name` of
+        `layer` (created if needed). Returns True on success."""
+        if not layer.isEditable() and not layer.startEditing():
+            QMessageBox.critical(self, "Error",
+                f"Cannot edit layer '{layer.name()}'. Make sure it is not read-only.")
+            return False
         if layer.fields().indexOf(field_name) < 0:
             layer.addAttribute(QgsField(field_name, QVariant.String, len=64))
             layer.updateFields()
-
         field_idx = layer.fields().indexOf(field_name)
         if field_idx < 0:
             QMessageBox.critical(self, "Error", f"Could not create field '{field_name}'.")
             layer.rollBack()
-            return
-
-        # Classify every feature in the layer
-        n_classified = 0
-        for feature in layer.getFeatures():
-            coords = diagram_class.calculate_coordinates(feature, layer)
-            label = diagram_class.classify_point(*coords)
-            layer.changeAttributeValue(feature.id(), field_idx, label)
-            if label is not None:
-                n_classified += 1
-
-        layer.commitChanges()
+            return False
+        for fid, value in values.items():
+            layer.changeAttributeValue(fid, field_idx, NULL if value is None else value)
+        if not layer.commitChanges():
+            QMessageBox.critical(self, "Error",
+                f"Could not save field '{field_name}':\n" + "\n".join(layer.commitErrors()))
+            layer.rollBack()
+            return False
         layer.updateFields()
+        return True
 
-        total = layer.featureCount()
-        QMessageBox.information(
-            self, "Classification Complete",
-            f"Field '{field_name}' written to layer '{layer.name()}'.\n"
-            f"{n_classified} of {total} features assigned a domain label.\n"
-            f"Features outside all known fields have NULL."
-        )
-
-        # Add the new field to the category dropdown if not already present, then select it
+    def use_category_field(self, field_name):
+        """Add `field_name` to the Category dropdown if needed and select it."""
         if self.id_field_combo.findData(field_name) < 0:
             self.id_field_combo.addItem(field_name, field_name)
         self.id_field_combo.setCurrentIndex(self.id_field_combo.findData(field_name))
@@ -6240,8 +7010,7 @@ class GeochemistryDockWidget(QDockWidget):
 
     def generate_discrimination_diagram(self, layer, features, sample_names):
         """Generate discrimination diagram."""
-        diagram_name = self.diagram_combo.currentText()
-        diagram_class = DISCRIMINATION_DIAGRAMS[diagram_name]
+        diagram_class = self._current_diagram_class()
 
         if not self._prepare_diagram_for_run(diagram_class, layer):
             return
@@ -6895,6 +7664,179 @@ class GeochemistryDockWidget(QDockWidget):
             stats_registry=stats_registry, envelope_registry=envelope_registry)
         self.current_fig = fig
 
+    def generate_harker_diagrams(self, layer, features, sample_names):
+        """Harker diagrams: one panel per ticked variable against the X
+        variable (SiO2 by default), sharing the X axis, the category styles
+        and legend, the style panel and the selection (a sample picked in
+        one panel is highlighted in all of them and on the map)."""
+        x_var = self.harker_x_combo.currentText()
+        y_vars = [v for v in self.harker_y_combo.checked_items() if v != x_var]
+        if not y_vars:
+            QMessageBox.warning(self, "Warning", "Please tick at least one panel variable other than the X axis.")
+            return
+        if not harker_available(layer, x_var):
+            QMessageBox.warning(self, "Missing Required Geochemical Data",
+                                f"Layer '{layer.name()}' has no usable field for the X axis variable {x_var}.")
+            return
+        missing = [v for v in y_vars if not harker_available(layer, v)]
+        y_vars = [v for v in y_vars if v not in missing]
+        if not y_vars:
+            QMessageBox.warning(self, "Missing Required Geochemical Data",
+                                f"Layer '{layer.name()}' has no usable field for {', '.join(missing)}.")
+            return
+        if missing:
+            self.iface.messageBar().pushWarning(
+                "Geochemistry Plotting Tools", f"No usable field, so no panel for: {', '.join(missing)}")
+
+        anhydrous = self.harker_anhydrous.isChecked()
+        half_bdl = self.harker_bdl_half.isChecked()
+        log_y = self.harker_y_scale_combo.currentIndex() == 1
+        use_markers = self.harker_markers.isChecked()
+        show_legend = self.harker_legend.isChecked()
+
+        def clean(value):
+            # Negative-coded below-LOD values: half the detection limit, or left out.
+            if value is None or value >= 0:
+                return value
+            return -value / 2.0 if half_bdl else None
+
+        _size_field, bubble_active, bubble_min_size, bubble_max_size, bubble_method = \
+            self._read_bubble_controls('harker')
+        variables = [x_var] + y_vars
+        columns = {v: [] for v in variables}
+        size_data = []
+        for feature in features:
+            row = {v: clean(harker_value(feature, layer, v)) for v in variables}
+            if anhydrous:
+                total = sum((row[ox] if ox in row else clean(harker_value(feature, layer, ox))) or 0.0
+                            for ox in ANHYDROUS_OXIDES)
+                for v in variables:
+                    if v in HARKER_OXIDES and row[v] is not None:
+                        row[v] = row[v] * 100.0 / total if total > 0 else None
+            for v in variables:
+                columns[v].append(row[v])
+            size_data.append(self._bubble_value(feature, layer, 'harker') if bubble_active else None)
+
+        xs = columns[x_var]
+        panel_masks = [[x is not None and y is not None and (y > 0 or not log_y)
+                        for x, y in zip(xs, columns[v])] for v in y_vars]
+        plotted = [any(flags) for flags in zip(*panel_masks)]
+        n_plotted = sum(plotted)
+        if not n_plotted:
+            QMessageBox.warning(self, "Warning", "No valid data points to plot.")
+            return
+
+        bubble_vmin = bubble_vmax = None
+        if bubble_active:
+            bubble_vmin, bubble_vmax, bubble_active = self._compute_bubble_range(
+                'harker', size_data, plotted, bubble_method)
+        sizes = [bubble_symbol_size(sv, bubble_vmin, bubble_vmax, bubble_min_size, bubble_max_size,
+                                    bubble_method) if sv is not None else bubble_min_size
+                 for sv in size_data] if bubble_active else [40] * len(features)
+
+        category_styles, unique_categories = self._build_default_category_styles(sample_names)
+        _colors, _markers, sample_colors, sample_markers = \
+            self._category_arrays_from_styles(category_styles, sample_names)
+
+        n_panels = len(y_vars)
+        ncols = min(n_panels, self.harker_columns_spin.value() or HARKER_AUTO_COLUMNS.get(n_panels, 4))
+        nrows = math.ceil(n_panels / ncols)
+        fig, axes = plt.subplots(nrows, ncols, sharex=True, squeeze=False,
+                                 figsize=(min(4.3 * ncols, 18), min(3.4 * nrows + 1.8, 13)))
+        axes = list(axes.flat)
+        for spare in axes[n_panels:]:
+            spare.remove()
+        axes = axes[:n_panels]
+        x_label = harker_label(x_var, anhydrous)
+        for column in range(ncols):
+            # Lowest panel of each column (the row above any removed panel).
+            bottom_ax = axes[max(i for i in range(column, n_panels, ncols))]
+            bottom_ax.xaxis.set_tick_params(labelbottom=True)
+            bottom_ax.set_xlabel(x_label, fontsize=10)
+
+        artist_registry, stats_registry, envelope_registry = {}, {}, {}
+        panels = []  # (ax, points, fids, fid_to_scatter) for the selection
+        for ax, var, mask in zip(axes, y_vars, panel_masks):
+            cat_groups = {}
+            for i, valid in enumerate(mask):
+                if not valid:
+                    continue
+                name = sample_names[i]
+                marker = sample_markers[i] if use_markers else 'o'
+                g = cat_groups.setdefault((name, marker), {
+                    'xs': [], 'ys': [], 'fids': [], 'colors': [], 'sizes': [], 'marker': marker, 'name': name})
+                g['xs'].append(xs[i])
+                g['ys'].append(columns[var][i])
+                g['fids'].append(features[i].id())
+                g['colors'].append(sample_colors[i])
+                g['sizes'].append(sizes[i])
+            fid_to_scatter, points, fids = {}, [], []
+            for g in cat_groups.values():
+                sc = ax.scatter(g['xs'], g['ys'], s=g['sizes'], c=g['colors'], marker=g['marker'],
+                                edgecolors='black', linewidths=0.5, zorder=10)
+                artist_registry.setdefault(g['name'], []).append({'artist': sc, 'role': 'scatter'})
+                for local_idx, fid in enumerate(g['fids']):
+                    fid_to_scatter[fid] = (sc, local_idx)
+                points.extend(zip(g['xs'], g['ys']))
+                fids.extend(g['fids'])
+            for registry, panel_registry in zip((stats_registry, envelope_registry),
+                                                _build_xy_stat_artists(ax, cat_groups)):
+                for name, artists in panel_registry.items():
+                    registry.setdefault(name, []).extend(artists)
+            if log_y:
+                ax.set_yscale('log')
+                # Plain numbers (20, 50, 100) rather than 2×10¹ over short ranges.
+                ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda value, _pos: f'{value:g}'))
+                ax.yaxis.set_minor_formatter(ticker.LogFormatter(labelOnlyBase=False))
+            else:
+                ax.ticklabel_format(axis='y', useOffset=False)
+            ax.set_ylabel(harker_label(var, anhydrous), fontsize=10)
+            ax.tick_params(labelsize=8)
+            ax.grid(True, alpha=0.3)
+            ax.text(0.98, 0.96, f'n={len(fids)}', transform=ax.transAxes, ha='right', va='top',
+                    fontsize=8, color='gray', zorder=15)
+            panels.append((ax, points, fids, fid_to_scatter))
+
+        title = f"Harker diagrams (n={n_plotted})"
+        if anhydrous:
+            title += "\nOxides recalculated to 100% volatile-free"
+        fig.suptitle(self._title_with_prefix(title), fontsize=13)
+
+        category_counts = category_count_pairs(
+            sample_names, [name for name, flag in zip(sample_names, plotted) if flag])
+        export_legend_artists = {}
+        legend = None
+        if show_legend and unique_categories:
+            export_legend_artists = self._build_category_legend(
+                axes[0], unique_categories, category_styles, category_counts,
+                bbox_to_anchor=(0.5, 0.005), fontsize=8, owner=fig, loc='lower center')
+            legend = fig.legends[-1]
+        bubble_legend = self._add_bubble_size_legend(
+            axes[0], bubble_vmin, bubble_vmax, bubble_min_size, bubble_max_size, bubble_method,
+            self._bubble_label(layer, 'harker'),
+            figure_kwargs=dict(loc='upper right', bbox_to_anchor=(0.995, 0.995))) if bubble_active else None
+
+        # One colour bar for all panels, at the right edge.
+        right = 1.0
+        if self.colour_by_combo.currentData():
+            cax = fig.add_axes([0.935, 0.3, 0.012, 0.45])
+            if self._apply_colour_by(fig, axes, layer, fid_to_scatter=[p[3] for p in panels],
+                                     legend_artists=export_legend_artists,
+                                     colorbar_kwargs={'cax': cax}):
+                right = 0.9
+            else:
+                cax.remove()
+        fit_grid_layout(fig, legend, bubble_legend, right)
+        plt.show()
+        for ax, points, fids, fid_to_scatter in panels:
+            self._attach_scatter_selection(fig, ax, points, fids, fid_to_scatter, layer.id())
+        self._open_category_panel(
+            fig, artist_registry, category_counts=category_counts, category_styles=category_styles,
+            style_template_key=self._category_field_label(), export_legend_artists=export_legend_artists,
+            title='Harker Diagram Categories', bubble_active=bubble_active,
+            stats_registry=stats_registry, envelope_registry=envelope_registry)
+        self.current_fig = fig
+
     def _ensure_selected_on_top(self, layer_id):
         """Make selected features draw above unselected ones on the QGIS map.
 
@@ -6994,18 +7936,33 @@ class GeochemistryDockWidget(QDockWidget):
                                                  alpha=0.3, linewidth=1.5))
         lasso = LassoSelector(ax, on_lasso, useblit=False, button=1,
                               props=dict(color='steelblue', linewidth=1.5))
-        fig._geochem_selectors = (rectangle, lasso)  # keep references from being garbage-collected
+        # Keep references from being garbage-collected (one pair per axes).
+        fig._geochem_selectors = getattr(fig, '_geochem_selectors', ()) + (rectangle, lasso)
 
-        def sync():
+        def sync_own():
             rectangle.set_active(state['tool'] == 'rectangle')
             lasso.set_active(state['tool'] == 'freehand')
 
-        state.update(sync=sync, additive=additive, was_drag=was_drag)
-        sync()
+        state.update(sync_own=sync_own, additive=additive, was_drag=was_drag)
+        sync_own()
         fig.canvas.mpl_connect('button_press_event', on_press)
         fig.canvas.mpl_connect('motion_notify_event', on_motion)
-        fig.canvas.mpl_connect('key_press_event', on_key)
-        fig._geochem_selection_state = state
+
+        # Figures with several axes (Harker diagrams) get one state per axes;
+        # the first is the figure's, and the style panel's tool/add options
+        # set on it are passed on to the others by its sync().
+        states = getattr(fig, '_geochem_selection_states', [])
+        states.append(state)
+        fig._geochem_selection_states = states
+        if len(states) == 1:
+            fig.canvas.mpl_connect('key_press_event', on_key)
+            fig._geochem_selection_state = state
+
+            def sync():
+                for other in states:
+                    other['tool'], other['add'] = state['tool'], state['add']
+                    other['sync_own']()
+            state['sync'] = sync
         return state
 
     def _link_layer_selection(self, fig, layer_id, on_map_selection_changed):
@@ -7126,7 +8083,14 @@ class GeochemistryDockWidget(QDockWidget):
 
         # The style panel calls this after visibility/style edits, so the
         # overlay follows hidden categories and new colours/markers/sizes.
-        fig._geochem_refresh_selection_overlay = lambda: _draw_selection_overlay(overlay_selection[0])
+        # Chained with the overlays of the figure's other axes, if any.
+        refresh_other_axes = getattr(fig, '_geochem_refresh_selection_overlay', None)
+
+        def refresh_overlay():
+            if refresh_other_axes is not None:
+                refresh_other_axes()
+            _draw_selection_overlay(overlay_selection[0])
+        fig._geochem_refresh_selection_overlay = refresh_overlay
 
         def show_selection(selected_fids):
             """Highlight (and optionally label) `selected_fids` on the plot only."""
@@ -7241,7 +8205,8 @@ class GeochemistryDockWidget(QDockWidget):
                     return
             except AttributeError:
                 pass
-            if event.inaxes is None or event.xdata is None or event.ydata is None:
+            # Clicks on other axes (colour bar, other panels) are not for this one.
+            if event.inaxes is not ax or event.xdata is None or event.ydata is None:
                 return
 
             layer = QgsProject.instance().mapLayer(layer_id)
@@ -7536,11 +8501,15 @@ class GeochemistryDockWidget(QDockWidget):
     def _apply_title_prefix(self, ax):
         """Add the session's title prefix (Layer Selection) as a first line of
         the plot title; call before the plot's tight layout so it makes room."""
-        # A typed "\n" starts a new line, for a header of several lines.
+        title = self._title_with_prefix(ax.title.get_text())
+        if title:
+            ax.title.set_text(title)
+
+    def _title_with_prefix(self, title):
+        """`title` under the session's title prefix (a typed "\\n" starts a
+        new line, for a header of several lines)."""
         prefix = self.title_prefix_edit.text().strip().replace('\\n', '\n')
-        if prefix:
-            title = ax.title.get_text()
-            ax.title.set_text(f"{prefix}\n{title}" if title else prefix)
+        return f"{prefix}\n{title}" if prefix and title else prefix or title
 
     def _style_templates_path(self):
         """Return the project-level JSON file used for category style templates."""
@@ -7741,13 +8710,15 @@ class GeochemistryDockWidget(QDockWidget):
         return export_legend_artists
 
     def _build_category_legend(self, ax, category_values, category_styles, category_counts,
-                               bbox_to_anchor=(0.5, -0.12), fontsize=8):
+                               bbox_to_anchor=(0.5, -0.12), fontsize=8, owner=None, loc='upper center'):
         """Draw an explicit per-category legend and return its restylable artists.
 
         Building the legend from category_styles directly (rather than letting
         Matplotlib auto-generate it from plotted artists) means every category
         gets exactly one legend entry, styled consistently, even when a
         category is split across several point groups (e.g. mixed markers).
+        The legend belongs to `ax`, or to `owner` (e.g. the figure, for a
+        legend shared by several axes).
         """
         if not category_values:
             return {}
@@ -7766,10 +8737,10 @@ class GeochemistryDockWidget(QDockWidget):
                 alpha=float(style.get('alpha', 1.0))))
             legend_labels.append(f"{cat} ({format_category_count(category_counts, cat)})")
         ncol = legend_ncol(ax, legend_labels, fontsize)
-        ax.legend(legend_handles, legend_labels, loc='upper center',
-                 bbox_to_anchor=bbox_to_anchor, fontsize=fontsize,
-                 ncol=ncol, framealpha=0.9, borderaxespad=0.)
-        return self._extract_legend_artists(ax.get_legend())
+        legend = (owner or ax).legend(legend_handles, legend_labels, loc=loc,
+                                      bbox_to_anchor=bbox_to_anchor, fontsize=fontsize,
+                                      ncol=ncol, framealpha=0.9, borderaxespad=0.)
+        return self._extract_legend_artists(legend)
 
     def _field_display_label(self, field):
         """Human-readable label for a single element/oxide field, with unit."""
@@ -7780,7 +8751,7 @@ class GeochemistryDockWidget(QDockWidget):
         return field
 
     def _add_bubble_size_legend(self, ax, vmin, vmax, min_size, max_size, method, label,
-                                category_legend_obj=None):
+                                category_legend_obj=None, figure_kwargs=None):
         """Draw a small reference-bubble legend (min/mid/max value -> size) on
         `ax`, so the size-to-value mapping is readable directly off the plot.
 
@@ -7788,6 +8759,9 @@ class GeochemistryDockWidget(QDockWidget):
         previously-built category legend must be passed in as
         `category_legend_obj` (its `ax.get_legend()` return value) to be
         re-added via `ax.add_artist()` and shown alongside this one.
+
+        With `figure_kwargs` (placement, e.g. loc/bbox_to_anchor), the legend
+        is laid out in one row on the figure instead, and returned.
         """
         mid_value = math.sqrt(vmin * vmax) if vmin > 0 and vmax > 0 else (vmin + vmax) / 2.0
         legend_values = sorted(set([vmin, mid_value, vmax]))
@@ -7797,6 +8771,10 @@ class GeochemistryDockWidget(QDockWidget):
             for v in legend_values
         ]
         size_labels = [f'{v:.3g}' for v in legend_values]
+        if figure_kwargs is not None:
+            return ax.figure.legend(size_handles, size_labels, title=label, fontsize=8, title_fontsize=9,
+                                    framealpha=0.9, ncol=len(size_handles), borderpad=0.8,
+                                    handletextpad=0.8, columnspacing=1.5, **figure_kwargs)
         ax.legend(size_handles, size_labels, title=label, loc='upper left', fontsize=8,
                  title_fontsize=9, framealpha=0.9, labelspacing=1.4, borderpad=1.1,
                  handletextpad=1.2)
