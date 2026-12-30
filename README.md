@@ -32,7 +32,7 @@ A geochemistry plotting tool for QGIS that plot geochemical data straight from Q
       * **Workflows**: guided step-by-step routines (Discrimination/Classification tab > **Workflows**) for the barcode classification of greenstone volcanics (Lowrey et al. 2021), porphyry Cu rock classification from immobile elements, and VMS rock classification and alteration (Hallberg 1984; Pearce 1996; Large et al. 2001) - see [Workflows](#workflows)
       * **Harker** tab: major oxides, Mg# and trace elements against SiO2 (or another variable), one panel each, optionally recalculated to 100% volatile-free, with selection linked across the panels and the map - see [Harker](#harker)
       * New **Colour by** option under Layer Selection, to colour the samples of every plot by a numeric field with a continuous colour ramp (see [Colour by value](#colour-by-value-all-tabs))
-      * Plot text now uses Arial explicitly, with DejaVu Sans as fallback, with the same settings as Stereoplot and Crustal Flow Mode. Previously the font depended on whether Stereoplot was loaded
+      * Plot text now uses Arial explicitly, with DejaVu Sans as fallback, with the same settings as Stereoplot.
 Full changelog: <a href="https://github.com/swaxi/geochem-plots/blob/main/metadata.txt">Metadata</a>
 
 ## Installation
