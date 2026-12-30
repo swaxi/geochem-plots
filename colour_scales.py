@@ -17,6 +17,7 @@ from matplotlib.cm import ScalarMappable
 from matplotlib.colors import (LinearSegmentedColormap, ListedColormap, LogNorm, Normalize,
                                to_rgba)
 
+from qgis.core import Qgis, QgsMessageLog
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QColor, QIcon, QPixmap, QPainter, QLinearGradient
 
@@ -40,8 +41,9 @@ def _custom_ramps():
                 for group, ramps in json.load(handle).items():
                     for name, ramp in ramps.items():
                         _custom[name] = dict(ramp, group=group)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as error:
+            QgsMessageLog.logMessage(f'Could not load the colour ramps of {_DATA_FILE}: {error}',
+                                     'Colour scales', Qgis.MessageLevel.Warning)
     return _custom
 
 

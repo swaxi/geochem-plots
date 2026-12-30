@@ -4,6 +4,7 @@ Geochemistry Plotting Tools - Dock Widget
 Contains the main dockable widget with all plotting functionality.
 """
 
+import contextlib
 import html
 import io
 import os
@@ -12,7 +13,8 @@ import json
 import random
 from collections import Counter
 from datetime import datetime
-from qgis.core import QgsProject, QgsSettings, QgsVectorLayer, QgsField, QgsFeatureRequest, NULL
+from qgis.core import (Qgis, QgsMessageLog, QgsProject, QgsSettings, QgsVectorLayer, QgsField,
+                       QgsFeatureRequest, NULL)
 from qgis.PyQt.QtWidgets import (
     QDockWidget, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox,
     QPushButton, QListWidget, QListWidgetItem, QCheckBox,
@@ -2276,8 +2278,9 @@ def fit_figure_layout(fig, ax, pad_px=4, min_fontsize=5.0):
                 warnings.simplefilter('ignore')
                 try:
                     fig.tight_layout()
-                except Exception:
-                    pass
+                except (ValueError, RuntimeError) as error:  # the layout cannot fit: keep the current one
+                    QgsMessageLog.logMessage(f'Could not tighten the plot layout: {error}',
+                                             'Geochemistry Plotting Tools', Qgis.MessageLevel.Info)
             for legend, state in zip(legends, in_layout):
                 legend.set_in_layout(state)
             bottom = max(base_bottom, fig.subplotpars.bottom)
@@ -5831,10 +5834,8 @@ class GeochemistryDockWidget(QDockWidget):
             return
         if previous is not None:
             for slot in (self._update_layer_symbology_option, self._on_watched_renderer_changed):
-                try:
+                with contextlib.suppress(TypeError, RuntimeError):  # already disconnected or layer deleted
                     previous.rendererChanged.disconnect(slot)
-                except (TypeError, RuntimeError):  # already disconnected or layer deleted
-                    pass
         self._symbology_watched_layer = layer
         if layer is not None and hasattr(layer, 'rendererChanged'):
             layer.rendererChanged.connect(self._update_layer_symbology_option)
@@ -6207,10 +6208,8 @@ class GeochemistryDockWidget(QDockWidget):
         if previous is layer:
             return
         if previous is not None:
-            try:
+            with contextlib.suppress(TypeError, RuntimeError):  # already disconnected or layer deleted
                 previous.selectionChanged.disconnect(self._on_watched_selection_changed)
-            except (TypeError, RuntimeError):  # already disconnected or layer deleted
-                pass
         self._selection_watched_layer = layer
         if layer is not None:
             layer.selectionChanged.connect(self._on_watched_selection_changed)
@@ -7995,10 +7994,9 @@ class GeochemistryDockWidget(QDockWidget):
 
         def on_close(event):
             state['closed'] = True
-            try:
+            # Already disconnected, or the layer was removed from the project.
+            with contextlib.suppress(TypeError, RuntimeError):
                 layer.selectionChanged.disconnect(handler)
-            except (TypeError, RuntimeError):
-                pass  # already disconnected, or the layer was removed from the project
 
         layer.selectionChanged.connect(handler)
         fig.canvas.mpl_connect('close_event', on_close)
@@ -8204,11 +8202,8 @@ class GeochemistryDockWidget(QDockWidget):
             # A drag belongs to the area-selection tools, not the single-point logic.
             if selection['was_drag'](event):
                 return
-            try:
-                if fig.canvas.toolbar.mode != '':
-                    return
-            except AttributeError:
-                pass
+            if getattr(getattr(fig.canvas, 'toolbar', None), 'mode', '') != '':
+                return
             # Clicks on other axes (colour bar, other panels) are not for this one.
             if event.inaxes is not ax or event.xdata is None or event.ydata is None:
                 return
@@ -8369,11 +8364,8 @@ class GeochemistryDockWidget(QDockWidget):
                 return
             if event.artist not in line_to_fid or not event.artist.get_visible():
                 return
-            try:
-                if fig.canvas.toolbar.mode != '':
-                    return
-            except AttributeError:
-                pass
+            if getattr(getattr(fig.canvas, 'toolbar', None), 'mode', '') != '':
+                return
             pending_pick[0] = line_to_fid[event.artist]
 
         def on_pick_release(event):
