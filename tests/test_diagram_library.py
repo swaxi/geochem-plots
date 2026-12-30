@@ -213,6 +213,17 @@ class LayerTests(unittest.TestCase):
         self.assertEqual(gd.harker_label('Zr'), 'Zr (ppm)')
         self.assertEqual(gd.harker_label('K2O', anhydrous=True), 'K$_{2}$O (wt%, anhydrous)')
 
+    def test_censored_value_falls_back_to_other_form(self):
+        gd = self.gd
+        layer = self._layer([{'Ti_ppm': -9999.0, 'TiO2_pct': 0.5, 'Al_ppm': -9999.0, 'Al2O3_pct': 15.0,
+                              'Zr_ppm': -5.0, 'Nb_ppm': -9999.0, 'Nb2O5_pct': -0.01}])
+        feature = next(layer.getFeatures())
+        self.assertAlmostEqual(gd.get_element_ppm(feature, layer, 'Ti'), 0.5 * 5995.0, delta=5)
+        self.assertAlmostEqual(gd.get_element_ppm(feature, layer, 'Al'), 15.0 * 5293.0, delta=20)
+        self.assertEqual(gd.get_element_ppm(feature, layer, 'Zr'), -5.0)  # censored, nothing else
+        self.assertAlmostEqual(gd.get_oxide_pct(feature, layer, 'TiO2'), 0.5)
+        self.assertGreater(gd.library_variable_value(feature, layer, {'element': 'Al', 'unit': 'pct'}), 7.9)
+
     def test_diagram_groups(self):
         gd = self.gd
         groups = [group for group, _ in gd.DIAGRAM_GROUPS]

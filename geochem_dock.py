@@ -25,6 +25,7 @@ from qgis.PyQt.QtWidgets import (
 )
 from qgis.PyQt.QtGui import (QColor, QImage, QPainter, QPen, QBrush, QPolygonF,
                              QStandardItem, QStandardItemModel)
+from qgis.PyQt import sip
 from qgis.PyQt.QtCore import Qt, QVariant, pyqtSignal, QPointF, QRectF, QSize, QTimer, QEvent
 
 from . import symbology_bridge
@@ -1393,55 +1394,56 @@ def get_element_ppm(feature, layer, element):
     """Return `element`'s concentration in ppm (trace-element basis).
 
     Tries a field for the plain elemental symbol first (any unit - ppm,
-    ppb or pct - auto-converted to ppm). If none is found and the element
-    has a common oxide form (e.g. Ti -> TiO2), falls back to that oxide
-    field and converts oxide wt% to elemental ppm via its molar mass.
+    ppb or pct - auto-converted to ppm). If it is missing, empty or holds a
+    negative code (below detection, or not analysed such as -9999) and the
+    element has a common oxide form (e.g. Ti -> TiO2) with a measured value,
+    that oxide is converted from wt% to elemental ppm via its molar mass.
     """
-    field_name = find_element_field(layer, element, allow_oxide_forms=False)
-    if field_name is not None:
-        raw = _read_numeric_field(feature, field_name)
-        if raw is not None:
-            _record_field_use(element, field_name)
-            return _value_to_ppm(raw, field_name, default_unit='ppm')
-
     oxide = ELEMENT_TO_OXIDE.get(element)
-    if oxide is not None:
-        oxide_field = find_element_field(layer, oxide, allow_oxide_forms=False)
-        if oxide_field is not None:
-            raw = _read_numeric_field(feature, oxide_field)
-            if raw is not None:
-                _record_field_use(element, f'{oxide_field} (as {oxide})')
-                pct = _value_to_pct(raw, oxide_field, default_unit='pct')
-                return oxide_pct_to_element_ppm(oxide, pct)
-    return None
+    field, raw, used_alternate = _read_measured_value(feature, layer, element, oxide)
+    if field is None:
+        return None
+    if not used_alternate:
+        _record_field_use(element, field)
+        return _value_to_ppm(raw, field, default_unit='ppm')
+    _record_field_use(element, f'{field} (as {oxide})')
+    return oxide_pct_to_element_ppm(oxide, _value_to_pct(raw, field, default_unit='pct'))
+
+
+def _read_measured_value(feature, layer, name, alternate):
+    """(field, raw value, read from `alternate`) for `name`, falling back to
+    the `alternate` form (oxide <-> element) when `name`'s field is missing,
+    empty or negative-coded and the alternate holds a value - a measured
+    one, or any one when `name` has none. (None, None, False) if neither."""
+    field = find_element_field(layer, name, allow_oxide_forms=False)
+    raw = _read_numeric_field(feature, field) if field is not None else None
+    if raw is not None and raw >= 0 or alternate is None:
+        return (field, raw, False) if raw is not None else (None, None, False)
+    alt_field = find_element_field(layer, alternate, allow_oxide_forms=False)
+    alt_raw = _read_numeric_field(feature, alt_field) if alt_field is not None else None
+    if alt_raw is not None and (raw is None or alt_raw >= 0):
+        return alt_field, alt_raw, True
+    return (field, raw, False) if raw is not None else (None, None, False)
 
 
 def get_oxide_pct(feature, layer, oxide):
     """Return `oxide`'s concentration in wt%.
 
     Tries a field for the oxide formula first (any unit - ppm, ppb or pct
-    - auto-converted to wt%). If none is found, falls back to the
-    corresponding elemental field and converts elemental ppm/pct to oxide
-    wt% via its molar mass.
+    - auto-converted to wt%). If it is missing, empty or negative-coded,
+    falls back to a measured value of the corresponding elemental field and
+    converts elemental ppm/pct to oxide wt% via its molar mass.
     """
-    field_name = find_element_field(layer, oxide, allow_oxide_forms=False)
-    if field_name is not None:
-        raw = _read_numeric_field(feature, field_name)
-        if raw is not None:
-            _record_field_use(oxide, field_name)
-            return _value_to_pct(raw, field_name, default_unit='pct')
-
     composition = OXIDE_COMPOSITION.get(oxide)
-    if composition is not None:
-        element = composition[0]
-        elem_field = find_element_field(layer, element, allow_oxide_forms=False)
-        if elem_field is not None:
-            raw = _read_numeric_field(feature, elem_field)
-            if raw is not None:
-                _record_field_use(oxide, f'{elem_field} (as {element})')
-                ppm = _value_to_ppm(raw, elem_field, default_unit='ppm')
-                return element_ppm_to_oxide_pct(oxide, ppm)
-    return None
+    element = composition[0] if composition is not None else None
+    field, raw, used_alternate = _read_measured_value(feature, layer, oxide, element)
+    if field is None:
+        return None
+    if not used_alternate:
+        _record_field_use(oxide, field)
+        return _value_to_pct(raw, field, default_unit='pct')
+    _record_field_use(oxide, f'{field} (as {element})')
+    return element_ppm_to_oxide_pct(oxide, _value_to_ppm(raw, field, default_unit='ppm'))
 
 
 def get_oxide_ppm(feature, layer, oxide):
@@ -3797,10 +3799,10 @@ def library_element_ppm(feature, layer, element):
         return None if pct is None else oxide_pct_to_element_ppm('Fe2O3', pct)
     value = get_element_ppm(feature, layer, element)
     oxide = diagram_library.EXTRA_ELEMENT_OXIDES.get(element)
-    if value is None and oxide:
+    if (value is None or value < 0) and oxide:
         field = find_element_field(layer, oxide, allow_oxide_forms=False)
         pct = _read_pct(feature, field) if field else None
-        if pct is not None:
+        if pct is not None and (value is None or pct >= 0):
             _record_field_use(element, f'{field} (as {oxide})')
             return pct * diagram_library.oxide_element_fraction(oxide) * 1e4
     return value
@@ -6824,7 +6826,9 @@ class GeochemistryDockWidget(QDockWidget):
         workflow = workflows.WORKFLOWS[self.workflow_combo.currentIndex()]
         dialog = workflows.WorkflowDialog(self, workflow)
         dialog.show()
-        self._workflow_dialogs = [d for d in getattr(self, '_workflow_dialogs', []) if d.isVisible()] + [dialog]
+        # Closed dialogs are deleted (WA_DeleteOnClose): keep references to the open ones only.
+        self._workflow_dialogs = [d for d in getattr(self, '_workflow_dialogs', [])
+                                  if not sip.isdeleted(d) and d.isVisible()] + [dialog]
 
     def _prepare_diagram_for_run(self, diagram_class, layer):
         """First-screening + option wiring shared by 'Generate Diagram' and

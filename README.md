@@ -131,6 +131,11 @@ Variation diagrams: one panel per variable, all against the same X variable.
 
 The panels share the X axis and one category legend below them, and each shows its number of plotted samples. The Style panel, [Colour by](#colour-by-value-all-tabs) (one colour bar for all panels) and the selection work as on the other plots: a sample clicked, or an area drawn, in any panel is selected on the map and highlighted in every panel.
 
+![Harker](tab_harker.png)
+
+_Harker diagrams of the major oxides against SiO₂, for the samples classified on the Wilson (1989) TAS diagram_
+![Harker diagrams](harker.png)
+
 ### Custom Ternary
 - Three apexes (A: top, B: bottom-left, C: bottom-right), each with a Numerator/Denominator pair from the same element/oxide list as Custom XY (several entries can be ticked and added together - see [Adding fields together](#adding-fields-together-custom-xy-custom-ternary-and-bubble-size))
 - **Show all numeric fields (including data different from concentrations)** toggle
