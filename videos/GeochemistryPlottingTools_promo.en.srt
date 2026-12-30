@@ -1,125 +1,169 @@
 1
-00:00:00,300 --> 00:00:04,100
+00:00:00,300 --> 00:00:04,300
 Geochemistry Plotting Tools
 Classify, plot and explore geochemistry inside QGIS
 
 2
-00:00:04,500 --> 00:00:08,500
+00:00:04,700 --> 00:00:09,500
 Making the most of your geochemical data
-A: classification · B: population statistics · C: interactive exploration
+A regional whole-rock dataset (149 samples), analysed in four steps
 
 3
-00:00:08,900 --> 00:00:10,700
+00:00:09,900 --> 00:00:11,900
 A · Classification of the samples
-From field lithologies to TAS classes
+From field lithologies to the diagram library
 
 4
-00:00:10,950 --> 00:00:15,150
-We start with 149 samples, coloured by field lithology
-Category LITHNAME, labels SAMPLEID; all samples selected (red)
+00:00:12,150 --> 00:00:15,550
+149 whole-rock analyses on a QGIS point layer
+Category: field lithology; labels: sample ID; all samples selected
 
 5
-00:00:15,350 --> 00:00:19,750
-Wilson (1989) TAS diagram, ready to read
-One of nine built-in discrimination diagrams
+00:00:15,750 --> 00:00:18,950
+258 classification and discrimination diagrams
+In 44 groups, each with its description and full reference
 
 6
-00:00:19,950 --> 00:00:23,950
-Push the plot style back to the layer
-The previous layer style is saved first
+00:00:19,150 --> 00:00:23,150
+Wilson (1989) TAS diagram, by lithology
+Every diagram also classifies the samples
 
 7
-00:00:24,150 --> 00:00:26,950
+00:00:23,350 --> 00:00:27,750
+Push the plot style to the layer
+The previous layer style is saved first
+
+8
+00:00:27,950 --> 00:00:30,550
 The map now matches the plot
 Same colours, markers and categories
 
-8
-00:00:27,150 --> 00:00:31,350
-Write the TAS classification to the attribute table
-119 of 149 samples get a TAS name (Wilsn89TAS); 30 fall outside all fields
-
 9
-00:00:31,550 --> 00:00:33,950
-Re-classify the layer on the new TAS field
-Unclassified (NULL) samples are switched off from here on
+00:00:30,750 --> 00:00:35,150
+Write the classification to the attribute table
+119 of 149 samples get a TAS name (field Wilsn89TAS)
 
 10
-00:00:34,150 --> 00:00:36,950
+00:00:35,350 --> 00:00:38,350
 Samples mapped by TAS class
-A categorised style on Wilsn89TAS, in seconds
+A categorised style on the new field
 
 11
-00:00:37,300 --> 00:00:39,100
-B · Population statistics
-Granite, granodiorite and diorite only
+00:00:38,550 --> 00:00:43,950
+Any library diagram, styled from the layer
+AFM: tholeiitic vs calc-alkaline series (Irvine & Baragar, 1971)
 
 12
-00:00:39,350 --> 00:00:42,150
-Keep only granite, granodiorite and diorite
-58 samples selected by expression on Wilsn89TAS
+00:00:44,150 --> 00:00:47,550
+Exploration diagrams too
+Alteration box plot (Large et al., 2001)
 
 13
-00:00:42,350 --> 00:00:47,150
-REE spider diagram, chondrite-normalised
-Colours taken straight from the layer symbology
+00:00:47,750 --> 00:00:50,750
+Guided workflows, step by step
+Greenstone barcodes, porphyry Cu and VMS classification
 
 14
-00:00:47,350 --> 00:00:49,750
+00:00:50,950 --> 00:00:54,550
+Porphyry Cu workflow
+Sc against the other immobile elements
+
+15
+00:00:54,900 --> 00:00:56,900
+B · Spider diagrams and population statistics
+Granite, granodiorite and diorite only
+
+16
+00:00:57,150 --> 00:01:01,550
+120+ normalisations
+Chondrites, mantle, MORB/OIB, crust, sediments, reference materials
+
+17
+00:01:01,750 --> 00:01:04,950
+REE spider diagram, chondrite-normalised
+Colours taken from the layer symbology
+
+18
+00:01:05,150 --> 00:01:07,750
 Statistics overlays: mean ± 2σ
 Individual samples fade into the background
 
-15
-00:00:49,950 --> 00:00:52,350
+19
+00:01:07,950 --> 00:01:10,550
 Interquartile range bands
 Compare populations at a glance
 
-16
-00:00:52,550 --> 00:00:55,350
-Min–max envelopes with mean ± 2σ
+20
+00:01:10,750 --> 00:01:13,750
+Envelopes with mean ± 2σ
 Clean figures, ready for a report or a talk
 
-17
-00:00:55,700 --> 00:00:57,500
-C · Interactive exploration
-Bubble plots, ternaries and two-way selection
-
-18
-00:00:57,750 --> 00:01:03,750
-Fe₂O₃T vs MgO, bubbles scaled by SiO₂
-Linear scaling, with a size legend on the plot
-
-19
-00:01:03,950 --> 00:01:07,950
-The same samples on a Na₂O–MgO–Fe₂O₃T ternary
-Custom apexes, same SiO₂ bubble sizing
-
-20
-00:01:08,150 --> 00:01:10,950
-Freehand selection directly on the plot
-Here: the most Na₂O-rich granites
-
 21
-00:01:11,150 --> 00:01:13,550
-Selected samples are labelled
-Labels from SAMPLEID; copy the table in one click
+00:01:14,100 --> 00:01:16,100
+C · Harker diagrams
+New in version 1.1
 
 22
-00:01:13,750 --> 00:01:16,350
-…and selected on the map at the same time
-12 samples, shown in red
+00:01:16,350 --> 00:01:18,750
+One panel per variable against SiO2
+Oxides, total iron, Mg# or trace elements, from any field and unit
 
 23
-00:01:16,550 --> 00:01:20,150
+00:01:18,950 --> 00:01:22,950
+Shared axis, legend and styles
+Anhydrous recalculation, log scale and columns as options
+
+24
+00:01:23,150 --> 00:01:25,950
+Draw a selection on one panel
+Here: the Ti-rich gabbros
+
+25
+00:01:26,150 --> 00:01:28,950
+…and see it in every panel
+The same 12 samples, highlighted everywhere
+
+26
+00:01:29,150 --> 00:01:31,750
+…and on the map
+The selection is shared with the layer
+
+27
+00:01:31,950 --> 00:01:35,550
+Colour by value, on every plot
+Any numeric field (here Rb, ppm) with a colour ramp and colour bar
+
+28
+00:01:35,900 --> 00:01:37,900
+D · Interactive exploration
+Bubble ternaries and saved selections
+
+29
+00:01:38,150 --> 00:01:43,150
+Custom ternary from any element or oxide
+Na2O–MgO–Fe2O3T, bubbles scaled by SiO2
+
+30
+00:01:43,350 --> 00:01:48,750
+Freehand selection directly on the plot
+Here: the most Na2O-rich granites
+
+31
+00:01:48,950 --> 00:01:51,550
+…selected on the map at the same time
+12 samples, shown in red
+
+32
+00:01:51,750 --> 00:01:55,950
 Save named selections with notes
 Recall them later from the Selections list
 
-24
-00:01:20,500 --> 00:01:25,300
+33
+00:01:56,300 --> 00:02:02,100
 Everything in one QGIS panel
-Diagrams, statistics, selection, symbology sync and export
 
-25
-00:01:25,700 --> 00:01:29,800
-Free and open source (MIT)
-github.com/swaxi/geochem-plots
+34
+00:02:02,500 --> 00:02:06,700
+Free and open source  ·  install from the QGIS Plugin Manager
+https://github.com/swaxi/geochem-plots
 

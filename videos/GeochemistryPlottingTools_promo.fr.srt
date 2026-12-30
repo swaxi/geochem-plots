@@ -1,125 +1,169 @@
 1
-00:00:00,300 --> 00:00:04,100
+00:00:00,300 --> 00:00:04,300
 Geochemistry Plotting Tools
 Classer, tracer et explorer la géochimie dans QGIS
 
 2
-00:00:04,500 --> 00:00:08,500
+00:00:04,700 --> 00:00:09,500
 Tirer le meilleur parti de vos données géochimiques
-A : classification · B : statistiques de populations · C : exploration interactive
+A : classification · B : spectres et statistiques · C : diagrammes de Harker · D : exploration interactive
 
 3
-00:00:08,900 --> 00:00:10,700
+00:00:09,900 --> 00:00:11,900
 A · Classification des échantillons
-Des lithologies de terrain aux classes TAS
+Des lithologies de terrain à la bibliothèque de diagrammes
 
 4
-00:00:10,950 --> 00:00:15,150
-Nous partons de 149 échantillons, colorés par lithologie de terrain
-Catégorie LITHNAME, étiquettes SAMPLEID ; tous les échantillons sélectionnés (rouge)
+00:00:12,150 --> 00:00:15,550
+149 analyses de roche totale sur une couche de points QGIS
+Catégorie : lithologie de terrain ; étiquettes : n° d’échantillon ; tous sélectionnés
 
 5
-00:00:15,350 --> 00:00:19,750
-Diagramme TAS de Wilson (1989), prêt à lire
-L’un des neuf diagrammes de discrimination intégrés
+00:00:15,750 --> 00:00:18,950
+258 diagrammes de classification et de discrimination
+En 44 groupes, chacun avec sa description et sa référence complète
 
 6
-00:00:19,950 --> 00:00:23,950
-Appliquez le style du graphique à la couche
-Le style précédent de la couche est sauvegardé au préalable
+00:00:19,150 --> 00:00:23,150
+Diagramme TAS de Wilson (1989), par lithologie
+Chaque diagramme classe aussi les échantillons
 
 7
-00:00:24,150 --> 00:00:26,950
-La carte correspond désormais au graphique
-Mêmes couleurs, symboles et catégories
+00:00:23,350 --> 00:00:27,750
+Appliquez le style du graphique à la couche
+Le style précédent de la couche est d’abord sauvegardé
 
 8
-00:00:27,150 --> 00:00:31,350
-Écrivez la classification TAS dans la table attributaire
-119 des 149 échantillons reçoivent un nom TAS (Wilsn89TAS) ; 30 sont hors de tout domaine
+00:00:27,950 --> 00:00:30,550
+La carte correspond au graphique
+Mêmes couleurs, symboles et catégories
 
 9
-00:00:31,550 --> 00:00:33,950
-Reclassez la couche sur le nouveau champ TAS
-Les échantillons non classés (NULL) sont désactivés à partir d’ici
+00:00:30,750 --> 00:00:35,150
+Écrivez la classification dans la table attributaire
+119 des 149 échantillons reçoivent un nom TAS (champ Wilsn89TAS)
 
 10
-00:00:34,150 --> 00:00:36,950
+00:00:35,350 --> 00:00:38,350
 Échantillons cartographiés par classe TAS
-Un style catégorisé sur Wilsn89TAS, en quelques secondes
+Un style catégorisé sur le nouveau champ
 
 11
-00:00:37,300 --> 00:00:39,100
-B · Statistiques de populations
-Granite, granodiorite et diorite uniquement
+00:00:38,550 --> 00:00:43,950
+Tout diagramme de la bibliothèque, stylé depuis la couche
+AFM : séries tholéiitique et calco-alcaline (Irvine et Baragar, 1971)
 
 12
-00:00:39,350 --> 00:00:42,150
-Ne conservez que granite, granodiorite et diorite
-58 échantillons sélectionnés par expression sur Wilsn89TAS
+00:00:44,150 --> 00:00:47,550
+Des diagrammes d’exploration aussi
+Diagramme « alteration box plot » (Large et al., 2001)
 
 13
-00:00:42,350 --> 00:00:47,150
-Spectre de terres rares normalisé aux chondrites
-Couleurs reprises directement de la symbologie de la couche
+00:00:47,750 --> 00:00:50,750
+Des procédures guidées, pas à pas
+Codes-barres des ceintures de roches vertes, porphyres cuprifères et SMV
 
 14
-00:00:47,350 --> 00:00:49,750
+00:00:50,950 --> 00:00:54,550
+Procédure porphyre cuprifère
+Sc en fonction des autres éléments immobiles
+
+15
+00:00:54,900 --> 00:00:56,900
+B · Spectres multi-éléments et statistiques de populations
+Granite, granodiorite et diorite uniquement
+
+16
+00:00:57,150 --> 00:01:01,550
+Plus de 120 normalisations
+Chondrites, manteau, MORB/OIB, croûte, sédiments, matériaux de référence
+
+17
+00:01:01,750 --> 00:01:04,950
+Spectre de terres rares normalisé aux chondrites
+Couleurs reprises de la symbologie de la couche
+
+18
+00:01:05,150 --> 00:01:07,750
 Superpositions statistiques : moyenne ± 2σ
 Les échantillons individuels passent en arrière-plan
 
-15
-00:00:49,950 --> 00:00:52,350
+19
+00:01:07,950 --> 00:01:10,550
 Bandes d’intervalle interquartile
 Comparez les populations d’un coup d’œil
 
-16
-00:00:52,550 --> 00:00:55,350
-Enveloppes min–max avec moyenne ± 2σ
+20
+00:01:10,750 --> 00:01:13,750
+Enveloppes avec moyenne ± 2σ
 Des figures propres, prêtes pour un rapport ou une présentation
 
-17
-00:00:55,700 --> 00:00:57,500
-C · Exploration interactive
-Diagrammes à bulles, ternaires et sélection bidirectionnelle
-
-18
-00:00:57,750 --> 00:01:03,750
-Fe₂O₃T en fonction de MgO, bulles proportionnelles à SiO₂
-Échelle linéaire, avec légende des tailles sur le graphique
-
-19
-00:01:03,950 --> 00:01:07,950
-Les mêmes échantillons sur un ternaire Na₂O–MgO–Fe₂O₃T
-Pôles personnalisés, même taille de bulles selon SiO₂
-
-20
-00:01:08,150 --> 00:01:10,950
-Sélection à main levée directement sur le graphique
-Ici : les granites les plus riches en Na₂O
-
 21
-00:01:11,150 --> 00:01:13,550
-Les échantillons sélectionnés sont étiquetés
-Étiquettes SAMPLEID ; copiez la table en un clic
+00:01:14,100 --> 00:01:16,100
+C · Diagrammes de Harker
+Nouveau dans la version 1.1
 
 22
-00:01:13,750 --> 00:01:16,350
+00:01:16,350 --> 00:01:18,750
+Un panneau par variable en fonction de SiO2
+Oxydes, fer total, Mg# ou éléments en traces, depuis tout champ et toute unité
+
+23
+00:01:18,950 --> 00:01:22,950
+Axe, légende et styles partagés
+Recalcul anhydre, échelle logarithmique et colonnes en option
+
+24
+00:01:23,150 --> 00:01:25,950
+Tracez une sélection sur un panneau
+Ici : les gabbros riches en Ti
+
+25
+00:01:26,150 --> 00:01:28,950
+…et retrouvez-la dans chaque panneau
+Les mêmes 12 échantillons, mis en évidence partout
+
+26
+00:01:29,150 --> 00:01:31,750
+…et sur la carte
+La sélection est partagée avec la couche
+
+27
+00:01:31,950 --> 00:01:35,550
+Couleur selon une valeur, sur tous les graphiques
+Tout champ numérique (ici Rb, ppm), avec rampe de couleurs et barre de couleurs
+
+28
+00:01:35,900 --> 00:01:37,900
+D · Exploration interactive
+Ternaires à bulles et sélections enregistrées
+
+29
+00:01:38,150 --> 00:01:43,150
+Ternaire personnalisé à partir de tout élément ou oxyde
+Na2O–MgO–Fe2O3T, bulles proportionnelles à SiO2
+
+30
+00:01:43,350 --> 00:01:48,750
+Sélection à main levée directement sur le graphique
+Ici : les granites les plus riches en Na2O
+
+31
+00:01:48,950 --> 00:01:51,550
 …et sélectionnés sur la carte en même temps
 12 échantillons, affichés en rouge
 
-23
-00:01:16,550 --> 00:01:20,150
+32
+00:01:51,750 --> 00:01:55,950
 Enregistrez des sélections nommées avec des notes
 Rappelez-les plus tard depuis la liste des sélections
 
-24
-00:01:20,500 --> 00:01:25,300
+33
+00:01:56,300 --> 00:02:02,100
 Tout dans un seul panneau QGIS
-Diagrammes, statistiques, sélection, symbologie et export
 
-25
-00:01:25,700 --> 00:01:29,800
-Libre et open source (MIT)
-Disponible dans le gestionnaire d’extensions QGIS · github.com/swaxi/geochem-plots
+34
+00:02:02,500 --> 00:02:06,700
+Libre et open source
+github.com/swaxi/geochem-plots
 
